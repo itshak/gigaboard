@@ -14,7 +14,8 @@ concurrency:
 jobs:
   browser-correctness:
     name: Browser visual and interaction correctness
-    runs-on: ubuntu-latest
+    # Playwright 1.59.1 cannot install browser dependencies on Ubuntu 26.04.
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
