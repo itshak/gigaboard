@@ -52,6 +52,35 @@ for (const rate of [1, 4]) {
               }),
           );
           const after = await client.send("Performance.getMetrics");
+          // Validate rendered pieces after the measured interval.
+          if (library === "ultra") {
+            const dom = await page.evaluate(() => {
+              const board = document.querySelector<HTMLElement>("#bench-board")!;
+              const bounds = board.getBoundingClientRect();
+              const cells = Array<string>(64).fill("");
+              for (const el of board.querySelectorAll<HTMLElement>("[data-piece-square]")) {
+                const rect = el.getBoundingClientRect();
+                const file = Math.floor(((rect.x + rect.width / 2 - bounds.x) / bounds.width) * 8);
+                const row = Math.floor(((rect.y + rect.height / 2 - bounds.y) / bounds.height) * 8);
+                const i = row * 8 + file;
+                if (file < 0 || file > 7 || row < 0 || row > 7 || cells[i])
+                  throw new Error("Invalid rendered square");
+                const square = String.fromCharCode(97 + file) + (8 - row);
+                if (square !== el.dataset["pieceSquare"])
+                  throw new Error("Incorrect piece geometry");
+                if (getComputedStyle(el).opacity !== "1")
+                  throw new Error("Piece left dimmed after drag");
+                cells[i] = " PNBRQKpnbrqk"[Number(el.dataset["pieceCell"])] ?? "";
+              }
+              return cells;
+            });
+            expect(dom).toEqual(
+              chess
+                .board()
+                .flat()
+                .map((p) => (p ? (p.color === "w" ? p.type.toUpperCase() : p.type) : "")),
+            );
+          }
           const delta = (name: string) => {
             const a = after.metrics.find((m) => m.name === name)?.value;
             const b = before.metrics.find((m) => m.name === name)?.value;

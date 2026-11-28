@@ -140,6 +140,53 @@ describe("render budget", () => {
     expect(pieces).toHaveBeenCalledTimes(1);
   });
 
+  it("preserves interactive labels and capture/undo DOM with image reuse", () => {
+    const { container } = render(
+      <Chessboard
+        game={model}
+        animation={{ durationMs: 0 }}
+        getSquareAriaLabel={(square, cell) => `${square}:${cell}`}
+      />,
+    );
+    const pawn = container.querySelector('[data-piece-square="e2"]');
+    act(() => {
+      model.tryMove(12 as SquareIndex, 28 as SquareIndex);
+      model.tryMove(51 as SquareIndex, 35 as SquareIndex);
+    });
+    expect(screen.getByRole("gridcell", { name: "28:1" })).toBeTruthy();
+    expect(container.querySelector('[data-piece-square="e4"]')).toBe(pawn);
+    fireEvent.click(screen.getByRole("gridcell", { name: "28:1" }));
+    fireEvent.click(screen.getByRole("gridcell", { name: "35:7" }));
+    expect(container.querySelector('[data-piece-square="d5"]')).toBe(pawn);
+    expect(container.querySelectorAll("[data-piece-square]")).toHaveLength(31);
+    expect(screen.getByRole("gridcell", { name: "35:1" })).toBeTruthy();
+    expect(screen.getAllByRole("gridcell")).toHaveLength(64);
+    act(() => model.undo());
+    expect(container.querySelector('[data-piece-square="e4"]')).toBe(pawn);
+    expect(container.querySelector('[data-piece-square="d5"][data-piece-cell="7"]')).not.toBeNull();
+    expect(container.querySelectorAll("[data-piece-square]")).toHaveLength(32);
+  });
+
+  it("renders castling and promotions correctly with interactive image reuse", () => {
+    const { container } = render(<Chessboard game={model} animation={{ durationMs: 0 }} />);
+    act(() => model.load("r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1"));
+    const king = container.querySelector('[data-piece-square="e1"]');
+    const rook = container.querySelector('[data-piece-square="h1"]');
+    act(() => model.tryMove(4 as SquareIndex, 6 as SquareIndex));
+    expect(container.querySelector('[data-piece-square="g1"]')).toBe(king);
+    expect(container.querySelector('[data-piece-square="f1"]')).toBe(rook);
+    act(() => {
+      model.load("4k3/P7/8/8/8/8/8/4K3 w - - 0 1");
+      model.tryMove(48 as SquareIndex, 56 as SquareIndex, 4);
+    });
+    expect(
+      container
+        .querySelector('[data-piece-square="a8"][data-piece-cell="5"] img')
+        ?.getAttribute("alt"),
+    ).toBe("white queen");
+    expect(container.querySelector('[data-piece-square="a7"]')).toBeNull();
+  });
+
   it("a click on an empty square with no selection triggers zero commits", () => {
     const harness = countingRender(model);
     harness.resetCounts();

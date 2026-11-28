@@ -29,7 +29,7 @@ const clientSnapshot = () => true;
 const serverSnapshot = () => false;
 
 /**
- * Only used for noninteractive, animation-disabled boards with a known
+ * Only used for animation-disabled boards with a known
  * pure image renderer. React owns the container; the subscription owns
  * its children. SSR and initial hydration keep the usual React path.
  */
@@ -74,7 +74,7 @@ function ImageNodes({ model, orientation, urls }: Props) {
       previous = board;
       // First reserve unchanged pieces, then match removed nodes by role.
       // Matching need not identify the physical piece: images of one cell
-      // code are interchangeable and no animation or drag state is active.
+      // code are interchangeable and no animation is active.
       const spare: Slot[] = [];
       const missing: number[] = [];
       for (let i = 0; i < 64; i++) {
@@ -93,6 +93,9 @@ function ImageNodes({ model, orientation, urls }: Props) {
         const slot = found === -1 ? allocate(cell) : spare.splice(found, 1)[0]!;
         const index = i as SquareIndex;
         const { col, row } = gridCoord(index, orientation);
+        // A drag may have dimmed the source; the new destination must
+        // be fully visible even during an external position update.
+        if (slot.node.style.opacity) slot.node.style.opacity = "";
         slot.node.dataset["pieceSquare"] = algebraicOf(index);
         slot.node.style.gridColumnStart = String(col);
         slot.node.style.gridRowStart = String(row);

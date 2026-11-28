@@ -416,7 +416,7 @@ export function Chessboard(props: ChessboardProps) {
   // call site — makes the blast radius of `viewOnly` explicit, keeps
   // dependency arrays stable, and means the branch is evaluated once
   // per render instead of once per consumer.
-  const reusableUrls = viewOnly && animation?.durationMs === 0 ? imagePieceUrls(pieces) : undefined;
+  const reusableUrls = animation?.durationMs === 0 ? imagePieceUrls(pieces) : undefined;
   const dragEnabled = allowDrag && !viewOnly;
   const arrowGestureEnabled = allowDrawingArrows && !viewOnly;
   const clickToMoveEnabled = !viewOnly;

@@ -17,7 +17,9 @@
 - [x] Implement isolated read-only, animation-disabled image-node reuse; retain React renderer for interactive and custom pieces, SSR/hydration.
 - [x] Image reuse paired benchmarks (46194765227): controlled 1.12–1.39x, throttled 1.31–2.10x; eight-board throttled 1.23–4.15x, normal Windows regressed. All 42 test files pass on both runtimes; main bundle exceeds 28 KB by 377 B.
 - [x] Consolidate duplicate FEN piece mapping, slot markup, geometry, image styles, filters and animation helpers without changing the size budget.
-- [ ] Validate bundle and remeasure image reuse after consolidation.
+- [ ] Validate bundle and remeasure image reuse after consolidation (PR #12).
+- [x] Extend image-node reuse experimentally to interactive boards with animation explicitly disabled; preserve drag opacity, custom renderers and animated paths.
+- [ ] Validate interactive reuse against b2909b4; check existing mutation budget, verified drag DOM, sound and accessibility tests.
 - [x] Add independently pinned competitor adapters and controlled-position benchmarks.
 - [x] Configure GitHub Actions for Linux, Windows and macOS; all future benchmark runs use CI, not aiserver.
 - [x] Add seven-library warm mount, idle, resize, and destroy workloads with raw cleanup node counts.
