@@ -5,8 +5,11 @@
 - [x] Add native packed legal-move generation and metadata-only snapshots as next experiments.
 - [x] Validate both experiments across CI and compare new microbenchmarks against base (run 46167978822; all nine benchmark jobs passed, import-order lint correction committed separately).
 - [x] Upgrade GigaChess to 0.6.0 with a locked dependency and add a same-runner 0.5 vs 0.6 engine-only experiment.
-- [ ] Evaluate the paired engine experiment and remove its temporary CI job after recording results.
+- [x] Evaluate the paired engine experiment (46169739558, all 12 benchmark jobs and correctness checks green); retain 0.6.0. Legal generation 1.59–1.61x, FEN sync 1.35–1.68x, move+undo 1.18–1.29x; browser effects mixed. Replace temporary CI job with a rendering-batch comparison.
+- [x] Implement FEN memoization, skip unused square subscriptions, and memoize stable overlay components.
+- [ ] Validate rendering batch and compare against 5c295fb in same-runner CI.
 - [x] Add independently pinned competitor adapters and controlled-position benchmarks.
 - [x] Configure GitHub Actions for Linux, Windows and macOS; all future benchmark runs use CI, not aiserver.
-- [ ] Add animation, idle, lifecycle, resize, and multi-board update comparisons; report distributions and metadata.
+- [x] Add seven-library warm mount, idle, resize, and destroy workloads with raw cleanup node counts.
+- [ ] Validate new lifecycle suite; add animation and multi-board update comparisons.
 - [ ] Profile losses, test optimizations, and verify performance and accessibility before merging.

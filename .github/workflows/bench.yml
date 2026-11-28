@@ -95,7 +95,7 @@ jobs:
         run: bun x playwright install-deps chromium
       - name: Run head-to-head browser suite
         working-directory: apps/benchmarks
-        run: bun run bench:playwright --grep-invert "controlled positions|verified moves"
+        run: bun run bench:playwright --grep-invert "controlled positions|verified moves|controlled lifecycle"
       - name: Upload browser benchmark JSON and traces
         if: always()
         uses: actions/upload-artifact@v4
@@ -135,7 +135,7 @@ jobs:
         run: bun x playwright install-deps chromium
       - name: Run verified browser suite
         working-directory: apps/benchmarks
-        run: bun run bench:playwright bench/playwright/controlled-positions.spec.ts bench/playwright/verified-moves.spec.ts
+        run: bun run bench:playwright bench/playwright/controlled-positions.spec.ts bench/playwright/verified-moves.spec.ts bench/playwright/lifecycle.spec.ts
       - name: Summarize competitive results
         if: always()
         working-directory: apps/benchmarks
@@ -151,12 +151,11 @@ jobs:
           if-no-files-found: warn
           retention-days: 90
 
-  # Temporary paired experiment: compare the same GigaBoard code on the
-  # same runner, changing only its locked GigaChess dependency (and a test
-  # import-order correction). Remove this job after evaluating the upgrade.
-  engine-ab:
+  # Temporary paired experiment: compare the rendering/FEN batch against
+  # the validated GigaChess 0.6 baseline on the same runner.
+  render-ab:
     if: github.event_name == 'pull_request' && github.head_ref == 'perf/verified-browser-benchmarks'
-    name: GigaChess 0.6 paired experiment (${{ matrix.os }})
+    name: Rendering and FEN paired experiment (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
@@ -167,7 +166,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
         with:
-          ref: 8c7b3cfe45814f3dcf5bcd7fee8d5dd1b41ca64c
+          ref: 5c295fbc126346ed508a90382ed353b3e9458309
           path: _previous
       - uses: oven-sh/setup-bun@v2
         with:
@@ -190,30 +189,31 @@ jobs:
         if: runner.os == 'Linux'
         working-directory: apps/benchmarks
         run: bun x playwright install-deps chromium
-      - name: Measure both engine versions with identical workloads
+      - name: Measure both revisions with identical workloads
         shell: bash
         run: |
-          mkdir -p engine-ab-results/0.5 engine-ab-results/0.6
-          # Both versions have the same benchmark script and browser workloads.
+          mkdir -p render-ab-results/before render-ab-results/after
+          cp apps/benchmarks/scripts/bench-model.mjs _previous/apps/benchmarks/scripts/
+          # Both revisions use the same model script and original browser workloads.
           # Alternate the version order between operating systems to reduce
           # systematic warm-run advantage.
-          if [ "${{ runner.os }}" = "Windows" ]; then versions="0.6 0.5"; else versions="0.5 0.6"; fi
+          if [ "${{ runner.os }}" = "Windows" ]; then versions="after before"; else versions="before after"; fi
           for version in $versions; do
-            if [ "$version" = "0.5" ]; then root="_previous"; else root="."; fi
+            if [ "$version" = "before" ]; then root="_previous"; else root="."; fi
             (
               cd "$root/apps/benchmarks"
               node scripts/bench-model.mjs
               bun run bench:playwright bench/playwright/controlled-positions.spec.ts bench/playwright/verified-moves.spec.ts --grep 'controlled positions .* gigaboard|verified moves .* ultra'
               node scripts/summarize-competitive.mjs
             )
-            cp "$root/apps/benchmarks/bench-results/model.json" "engine-ab-results/$version/"
-            cp "$root/apps/benchmarks/bench-results/competitive-summary.json" "engine-ab-results/$version/"
-            cp "$root/apps/benchmarks/bench-results/playwright-report.json" "engine-ab-results/$version/"
+            cp "$root/apps/benchmarks/bench-results/model.json" "render-ab-results/$version/"
+            cp "$root/apps/benchmarks/bench-results/competitive-summary.json" "render-ab-results/$version/"
+            cp "$root/apps/benchmarks/bench-results/playwright-report.json" "render-ab-results/$version/"
           done
-      - name: Upload paired engine results
+      - name: Upload paired rendering results
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: engine-ab-${{ matrix.os }}
-          path: engine-ab-results/
+          name: render-ab-${{ matrix.os }}
+          path: render-ab-results/
           retention-days: 90

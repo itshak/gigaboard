@@ -16,9 +16,13 @@ function walk(suite) {
       for (const result of test.results ?? []) {
         if (result.status !== "passed") continue;
         for (const a of result.attachments ?? []) {
-          if (!a.name.match(/^(controlled|verified)-.*\.json$/)) continue;
+          if (!a.name.match(/^(controlled|verified|lifecycle)-.*\.json$/)) continue;
           const data = JSON.parse(a.body ? Buffer.from(a.body, "base64").toString("utf8") : readFileSync(a.path, "utf8"));
-          if (data.runs) {
+          if (a.name.startsWith("lifecycle-")) {
+            for (const [scenario, samples] of Object.entries(data.samples)) {
+              rows.push({ library: data.library, rate: 1, scenario: "lifecycle " + scenario + " task duration", count: samples.length, p50: percentile(samples, .5), p95: percentile(samples, .95) });
+            }
+          } else if (data.runs) {
             for (const rate of [1, 4]) {
               const runs = data.runs.filter(r => r.rate === rate);
               const samples = runs.flatMap(r => r.samples);

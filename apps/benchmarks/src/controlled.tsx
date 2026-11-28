@@ -23,6 +23,7 @@ declare global {
   interface Window {
     __controlledBench__?: ControlledHarness;
     __controlledError__?: string;
+    __controlledRemount__?: () => Promise<void>;
   }
 }
 
@@ -192,12 +193,16 @@ async function main(): Promise<void> {
   const host = document.getElementById("board")!;
   const library = new URLSearchParams(location.search).get("library") as ControlledLibrary;
   const mount = await prepare(library, host);
-  const start = performance.now();
-  const adapter = await mount();
-  await new Promise<void>((resolve) =>
-    requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-  );
-  window.__controlledBench__ = { ...adapter, mountMs: performance.now() - start };
+  const remount = async (): Promise<void> => {
+    const start = performance.now();
+    const adapter = await mount();
+    await new Promise<void>((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+    );
+    window.__controlledBench__ = { ...adapter, mountMs: performance.now() - start };
+  };
+  window.__controlledRemount__ = remount;
+  await remount();
 }
 
 void main().catch((error: unknown) => {
