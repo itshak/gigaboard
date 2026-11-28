@@ -1,3 +1,4 @@
+import { Chess } from "gigachess/chessjs";
 import { describe, expect, it } from "vitest";
 import {
   BOARD_CELL_EMPTY,
@@ -6,6 +7,7 @@ import {
   Color,
   createGigachessAdapter,
   packMove,
+  type PieceType,
   preloadGigachessAdapter,
   type SquareIndex,
   unpackMove,
@@ -109,4 +111,42 @@ describe("createGigachessAdapter", () => {
   it("preloadGigachessAdapter resolves cleanly", async () => {
     await expect(preloadGigachessAdapter()).resolves.toBeUndefined();
   });
+});
+
+it("native packed legal moves match the previous verbose adapter across positions", () => {
+  const engine = createGigachessAdapter();
+  const fens = [
+    engine.fen(),
+    "r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1",
+    "r3k2r/8/8/8/8/8/8/R3K2R b KQkq - 0 1",
+    "4k3/P6P/8/3pP3/8/8/p6p/4K3 w - d6 0 1",
+    "4k3/8/8/8/8/8/4R3/4K3 b - - 0 1",
+  ];
+  const square = (s: string) => (s.charCodeAt(1) - 49) * 8 + s.charCodeAt(0) - 97;
+  let seed = 17;
+  try {
+    for (const fen of fens) {
+      engine.load(fen);
+      for (let ply = 0; ply < 40; ply++) {
+        const verbose = new Chess(engine.fen()).moves({ verbose: true });
+        const expected = verbose.map((m) => {
+          if (m.flags.includes("k")) return packMove(m.color === "w" ? 4 : 60, m.color === "w" ? 7 : 63);
+          if (m.flags.includes("q")) return packMove(m.color === "w" ? 4 : 60, m.color === "w" ? 0 : 56);
+          return packMove(square(m.from), square(m.to), m.promotion ? " nbrq".indexOf(m.promotion) : 0);
+        }).sort((a, b) => a - b);
+        const actual = engine.legalMoves();
+        expect([...actual].sort((a, b) => a - b)).toEqual(expected);
+        for (let from = 0; from < 64; from++) {
+          expect([...engine.legalMoves(from as SquareIndex)].sort((a, b) => a - b))
+            .toEqual(expected.filter((m) => (m & 63) === from));
+        }
+        if (!actual.length) break;
+        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+        const move = unpackMove(actual[seed % actual.length]!);
+        expect(engine.makeMove(move.from as SquareIndex, move.to as SquareIndex, move.promo === 0 ? undefined : (move.promo as PieceType))).not.toBeNull();
+      }
+    }
+  } finally {
+    engine.dispose();
+  }
 });

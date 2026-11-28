@@ -211,33 +211,17 @@ export function createGigachessAdapter(fen?: string): EngineAdapter {
     return packMove(from, to, pCode);
   };
 
+  // The native Move2 generator already uses canonical castling targets and
+  // promotion codes. Do not construct SAN, FEN or verbose chess.js objects
+  // just to paint legal-target rings. The scratch buffer never escapes.
+  const legalMoveScratch = new Uint16Array(256);
   const legalMoves = (from?: SquareIndex): readonly PackedMove[] => {
-    const moves =
-      from === undefined
-        ? chess.moves({ verbose: true })
-        : chess.moves({ verbose: true, square: algebraicOf(from) });
-
+    const moves = chess.boardInstance.legalMoves(legalMoveScratch);
     const out: PackedMove[] = [];
     for (let i = 0; i < moves.length; i++) {
-      const m = moves[i];
-      if (m === undefined) continue;
-      if (m.flags.includes("k")) {
-        out.push(m.color === "w" ? packMove(4, 7, 0) : packMove(60, 63, 0));
-      } else if (m.flags.includes("q")) {
-        out.push(m.color === "w" ? packMove(4, 0, 0) : packMove(60, 56, 0));
-      } else {
-        const f = squareIndexOf(m.from);
-        const t = squareIndexOf(m.to);
-        const pCode = m.promotion
-          ? m.promotion === "n"
-            ? 1
-            : m.promotion === "b"
-              ? 2
-              : m.promotion === "r"
-                ? 3
-                : 4
-          : 0;
-        out.push(packMove(f, t, pCode));
+      const word = moves[i]!;
+      if (from === undefined || (word & 0x3f) === from) {
+        out.push(word as PackedMove);
       }
     }
     return out;
