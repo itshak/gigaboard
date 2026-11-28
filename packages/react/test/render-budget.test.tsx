@@ -76,13 +76,13 @@ describe("render budget", () => {
     harness.unmount();
   });
 
-  it("only custom accessible labels require individual square subscriptions", () => {
+  it("only the piece layer subscribes to each square when default labels are used", () => {
     const subscribe = vi.spyOn(model, "subscribeSquare");
     const { rerender, unmount } = render(<Chessboard game={model} />);
-    expect(subscribe).toHaveBeenCalledTimes(0);
+    expect(subscribe).toHaveBeenCalledTimes(64);
     const label = (square: SquareIndex, cell: number) => `${square}:${cell}`;
     rerender(<Chessboard game={model} getSquareAriaLabel={label} />);
-    expect(subscribe).toHaveBeenCalledTimes(64);
+    expect(subscribe).toHaveBeenCalledTimes(128);
     expect(screen.getByRole("gridcell", { name: "12:1" })).toBeTruthy();
     act(() => {
       model.tryMove(12 as SquareIndex, 28 as SquareIndex);
@@ -92,34 +92,52 @@ describe("render budget", () => {
     unmount();
   });
 
-  it("keeps unaffected piece DOM and custom renderers stable across rank changes", () => {
-    const pieces = vi.fn(({ cell, square }: { cell: number; square: number }) => (
-      <span data-custom-piece={cell} data-custom-square={square} />
-    ));
-    const { container, rerender } = render(<Chessboard game={model} pieces={pieces} viewOnly />);
-    const untouched = container.querySelector('[data-piece-square="a1"]');
-    expect(untouched).not.toBeNull();
+  it("reuses read-only image nodes across moves without losing position or accessibility", () => {
+    const { container, rerender } = render(
+      <Chessboard game={model} viewOnly animation={{ durationMs: 0 }} />,
+    );
+    const pawn = container.querySelector('[data-piece-square="e2"]');
+    const image = pawn?.querySelector("img");
+    expect(image).not.toBeNull();
     expect(container.querySelectorAll("[data-piece-square]")).toHaveLength(32);
-    pieces.mockClear();
-    act(() => model.tryMove(12 as SquareIndex, 28 as SquareIndex));
-    expect(pieces).toHaveBeenCalledTimes(1);
-    expect(container.querySelector('[data-piece-square="a1"]')).toBe(untouched);
+    act(() => {
+      model.tryMove(12 as SquareIndex, 28 as SquareIndex);
+    });
+    expect(container.querySelector('[data-piece-square="e4"]')).toBe(pawn);
+    expect(container.querySelector('[data-piece-square="e4"] img')).toBe(image);
     expect(container.querySelector('[data-piece-square="e2"]')).toBeNull();
+    expect(screen.getAllByRole("gridcell")).toHaveLength(64);
+    act(() => {
+      model.undo();
+    });
+    expect(container.querySelector('[data-piece-square="e2"]')).toBe(pawn);
+    rerender(
+      <Chessboard game={model} viewOnly animation={{ durationMs: 0 }} orientation="black" />,
+    );
+    expect(
+      container.querySelector<HTMLElement>('[data-piece-square="e2"]')?.style.gridRowStart,
+    ).toBe("2");
+    rerender(<Chessboard game={model} />);
+    expect(container.querySelectorAll("[data-piece-square]")).toHaveLength(32);
+    act(() => {
+      model.tryMove(12 as SquareIndex, 28 as SquareIndex);
+    });
+    expect(container.querySelector('[data-piece-square="e4"]')).not.toBeNull();
+  });
+
+  it("keeps custom piece rendering on the React path", () => {
+    const pieces = vi.fn(({ square }: { square: number }) => <span data-custom-square={square} />);
+    const { container } = render(
+      <Chessboard game={model} pieces={pieces} viewOnly animation={{ durationMs: 0 }} />,
+    );
+    pieces.mockClear();
+    act(() => {
+      model.tryMove(12 as SquareIndex, 28 as SquareIndex);
+    });
     expect(
       container.querySelector('[data-piece-square="e4"] [data-custom-square="28"]'),
     ).not.toBeNull();
-    pieces.mockClear();
-    act(() => model.selectSquare(28 as SquareIndex));
-    expect(pieces).not.toHaveBeenCalled();
-    rerender(<Chessboard game={model} pieces={pieces} orientation="black" viewOnly />);
-    expect(
-      container.querySelector<HTMLElement>('[data-piece-square="e4"]')?.style.gridRowStart,
-    ).toBe("4");
-    act(() => model.undo());
-    expect(
-      container.querySelector('[data-piece-square="e2"] [data-custom-square="12"]'),
-    ).not.toBeNull();
-    expect(container.querySelector('[data-piece-square="e4"]')).toBeNull();
+    expect(pieces).toHaveBeenCalledTimes(1);
   });
 
   it("a click on an empty square with no selection triggers zero commits", () => {

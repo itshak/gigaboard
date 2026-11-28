@@ -32,6 +32,7 @@ import { LiveRegion } from "./components/live-region.js";
 import { PieceLayer } from "./components/piece-layer.js";
 import { PremoveLayer } from "./components/premove-layer.js";
 import { PromotionOverlay } from "./components/promotion-overlay.js";
+import { ReusedImageLayer } from "./components/reused-image-layer.js";
 import { StaticPieceLayer } from "./components/static-piece-layer.js";
 import {
   type BoardCell,
@@ -58,6 +59,7 @@ import { useSelectionController } from "./hooks/use-selection-controller.js";
 import { inferControlledFeedbackDescriptors } from "./lib/controlled-feedback.js";
 import { getSquareAtPoint } from "./lib/geometry.js";
 import { classifyMoveFeedback } from "./lib/move-feedback.js";
+import { imagePieceUrls } from "./pieces/create-image-piece-set.js";
 import { defaultPieces } from "./pieces/default-pieces.js";
 import type {
   AnimationOptions,
@@ -422,6 +424,7 @@ export function Chessboard(props: ChessboardProps) {
   // call site — makes the blast radius of `viewOnly` explicit, keeps
   // dependency arrays stable, and means the branch is evaluated once
   // per render instead of once per consumer.
+  const reusableUrls = viewOnly && animation?.durationMs === 0 ? imagePieceUrls(pieces) : undefined;
   const dragEnabled = allowDrag && !viewOnly;
   const arrowGestureEnabled = allowDrawingArrows && !viewOnly;
   const clickToMoveEnabled = !viewOnly;
@@ -1040,7 +1043,16 @@ export function Chessboard(props: ChessboardProps) {
         <ArrowsLayer model={game} orientation={orientation} palette={palette} below />
       ) : null}
       {game !== null ? (
-        <PieceLayer model={game} orientation={orientation} pieces={pieces} />
+        reusableUrls !== undefined ? (
+          <ReusedImageLayer
+            model={game}
+            orientation={orientation}
+            pieces={pieces}
+            urls={reusableUrls}
+          />
+        ) : (
+          <PieceLayer model={game} orientation={orientation} pieces={pieces} />
+        )
       ) : fallbackBoard !== null ? (
         <StaticPieceLayer board={fallbackBoard} orientation={orientation} pieces={pieces} />
       ) : null}

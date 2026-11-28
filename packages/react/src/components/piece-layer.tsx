@@ -1,10 +1,9 @@
 "use client";
 
 /**
- * Piece overlay: one immutable board subscription, eight memoized ranks
- * and memoized square slots. Packing eight cells into a 32-bit word
- * makes rank comparison cheap; only changed ranks are reconciled and
- * only changed occupied slots invoke the consumer's piece renderer.
+ * Piece overlay: 64 `PieceSlot` children, one per square. Each slot
+ * subscribes to a single byte of the board snapshot — so a move that
+ * touches 2–4 bytes wakes 2–4 slots, not all 64.
  *
  * Layout is an 8×8 CSS grid. A slot's position is expressed with
  * `gridColumnStart` / `gridRowStart` — two integer CSS properties —
@@ -22,7 +21,7 @@
 import { memo } from "react";
 import type { BoardCell, BoardModel, SquareIndex } from "../core/index.js";
 import { CSS_VARS } from "../default-theme.js";
-import { useBoardSlice } from "../hooks/use-board-subscription.js";
+import { useSquareCell } from "../hooks/use-board-subscription.js";
 import type { Orientation, PieceRenderer } from "../types.js";
 
 /**
@@ -48,7 +47,7 @@ export function gridCoord(
 /** Props for each individual piece slot. */
 interface PieceSlotProps {
   readonly index: SquareIndex;
-  readonly cell: BoardCell;
+  readonly model: BoardModel;
   readonly orientation: Orientation;
   readonly pieces: PieceRenderer;
 }
@@ -74,7 +73,8 @@ export const SLOT_BASE_STYLE = Object.freeze({
   containerType: "size" as const,
 });
 
-function PieceSlotImpl({ index, cell, orientation, pieces }: PieceSlotProps) {
+function PieceSlotImpl({ index, model, orientation, pieces }: PieceSlotProps) {
+  const cell = useSquareCell(model, index);
   if (cell === 0) return null;
   const { col, row } = gridCoord(index, orientation);
   // Return-null on empty squares keeps the mutation count at 1 childList
@@ -95,7 +95,7 @@ function PieceSlotImpl({ index, cell, orientation, pieces }: PieceSlotProps) {
         filter: `var(${cell <= 6 ? CSS_VARS.PIECE_FILTER_WHITE : CSS_VARS.PIECE_FILTER_BLACK}, none)`,
       }}
     >
-      {pieces({ cell, square: index })}
+      {pieces({ cell: cell as BoardCell, square: index })}
     </div>
   );
 }
@@ -124,56 +124,31 @@ export const CONTAINER_STYLE = Object.freeze({
   pointerEvents: "none" as const,
 });
 
-/** Memo boundary with no extra DOM; preserve square keys and paint order. */
-const PieceRank = memo(function PieceRank({
-  rank,
-  word,
-  orientation,
-  pieces,
-}: {
-  readonly rank: number;
-  readonly word: number;
-  readonly orientation: Orientation;
-  readonly pieces: PieceRenderer;
-}) {
-  const slots: React.ReactNode[] = [];
-  for (let file = 0; file < 8; file++) {
-    const cell = ((word >>> (file * 4)) & 15) as BoardCell;
-    if (cell === 0) continue;
-    const index = (rank * 8 + file) as SquareIndex;
-    slots.push(
-      <PieceSlot key={index} index={index} cell={cell} orientation={orientation} pieces={pieces} />,
-    );
-  }
-  return <>{slots}</>;
-});
-
-const selectBoard = (snapshot: ReturnType<BoardModel["getSnapshot"]>) => snapshot.board;
-
 /**
- * A single store subscription replaces 64 individual subscriptions.
- * Metadata-only commits reuse the board reference and do not render this
- * layer. A move changes at most four square glyphs, with rank-level
- * memoization skipping unchanged ranks.
+ * Render 64 `PieceSlot` children. React keys by square index so each slot
+ * has a stable identity across rerenders — necessary for M3's WAAPI
+ * animation to find and animate the right DOM node.
  */
 export const PieceLayer = memo(function PieceLayer({
   model,
   orientation,
   pieces,
 }: PieceLayerProps) {
-  const board = useBoardSlice(model, selectBoard);
-  const ranks: React.ReactNode[] = [];
-  for (let rank = 0; rank < 8; rank++) {
-    let word = 0;
-    const start = rank * 8;
-    for (let file = 0; file < 8; file++) word |= (board[start + file] ?? 0) << (file * 4);
-    ranks.push(
-      <PieceRank key={rank} rank={rank} word={word} orientation={orientation} pieces={pieces} />,
+  const slots: React.ReactNode[] = [];
+  for (let i = 0; i < 64; i++) {
+    slots.push(
+      <PieceSlot
+        key={i}
+        index={i as SquareIndex}
+        model={model}
+        orientation={orientation}
+        pieces={pieces}
+      />,
     );
   }
   return (
     <div aria-hidden="true" style={CONTAINER_STYLE}>
-      {ranks}
+      {slots}
     </div>
   );
 });

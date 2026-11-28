@@ -32,11 +32,20 @@ const placement = (fen: string) => fen.split(" ")[0]!;
 
 // These two controlled React libraries do not expose a position getter.
 // Read the rendered pieces and their actual screen coordinates instead.
-function renderedPlacement(host: HTMLElement, selector: string, pieceAttr: string): string {
+function renderedPlacement(
+  host: HTMLElement,
+  selector: string,
+  pieceAttr: string,
+  cellCodes = false,
+): string {
   const rect = host.getBoundingClientRect();
   const cells = Array<string>(64).fill("");
   for (const el of host.querySelectorAll<HTMLElement>(selector)) {
-    const value = el.getAttribute(pieceAttr);
+    const raw = el.getAttribute(pieceAttr);
+    const value =
+      cellCodes && raw !== null
+        ? ["", "wP", "wN", "wB", "wR", "wQ", "wK", "bP", "bN", "bB", "bR", "bQ", "bK"][Number(raw)]
+        : raw;
     if (!value || !/^[wb][PNBRQK]$/.test(value)) continue;
     const bounds = el.getBoundingClientRect();
     const file = Math.floor(((bounds.x + bounds.width / 2 - rect.x) / rect.width) * 8);
@@ -150,7 +159,13 @@ async function prepare(
             viewOnly
           />
         ),
-        () => placement(model.engine.fen()),
+        () => {
+          const actual = renderedPlacement(host, "[data-piece-square]", "data-piece-cell", true);
+          const expected = placement(model.engine.fen());
+          if (actual !== expected)
+            throw new Error(`GigaBoard DOM disagrees with model: ${actual} vs ${expected}`);
+          return actual;
+        },
         () => model.dispose(),
       );
     };
