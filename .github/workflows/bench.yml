@@ -150,3 +150,70 @@ jobs:
             apps/benchmarks/test-results/
           if-no-files-found: warn
           retention-days: 90
+
+  # Temporary paired experiment: compare the same GigaBoard code on the
+  # same runner, changing only its locked GigaChess dependency (and a test
+  # import-order correction). Remove this job after evaluating the upgrade.
+  engine-ab:
+    if: github.event_name == 'pull_request' && github.head_ref == 'perf/verified-browser-benchmarks'
+    name: GigaChess 0.6 paired experiment (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: 8c7b3cfe45814f3dcf5bcd7fee8d5dd1b41ca64c
+          path: _previous
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.3.10"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Build both locked versions
+        shell: bash
+        run: |
+          bun install --frozen-lockfile
+          bun run --cwd packages/react build
+          cd _previous
+          bun install --frozen-lockfile
+          bun run --cwd packages/react build
+      - name: Install locked Chromium
+        working-directory: apps/benchmarks
+        run: bun x playwright install chromium
+      - name: Install Linux browser dependencies
+        if: runner.os == 'Linux'
+        working-directory: apps/benchmarks
+        run: bun x playwright install-deps chromium
+      - name: Measure both engine versions with identical workloads
+        shell: bash
+        run: |
+          mkdir -p engine-ab-results/0.5 engine-ab-results/0.6
+          # Both versions have the same benchmark script and browser workloads.
+          # Alternate the version order between operating systems to reduce
+          # systematic warm-run advantage.
+          if [ "${{ runner.os }}" = "Windows" ]; then versions="0.6 0.5"; else versions="0.5 0.6"; fi
+          for version in $versions; do
+            if [ "$version" = "0.5" ]; then root="_previous"; else root="."; fi
+            (
+              cd "$root/apps/benchmarks"
+              node scripts/bench-model.mjs
+              bun run bench:playwright bench/playwright/controlled-positions.spec.ts bench/playwright/verified-moves.spec.ts --grep 'controlled positions .* gigaboard|verified moves .* ultra'
+              node scripts/summarize-competitive.mjs
+            )
+            cp "$root/apps/benchmarks/bench-results/model.json" "engine-ab-results/$version/"
+            cp "$root/apps/benchmarks/bench-results/competitive-summary.json" "engine-ab-results/$version/"
+            cp "$root/apps/benchmarks/bench-results/playwright-report.json" "engine-ab-results/$version/"
+          done
+      - name: Upload paired engine results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: engine-ab-${{ matrix.os }}
+          path: engine-ab-results/
+          retention-days: 90

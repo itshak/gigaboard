@@ -3,7 +3,9 @@
 - [x] Confirm all new tests pass in CI (run 46166049175 and companion correctness workflows).
 - [ ] Audit historical workloads for no-op moves.
 - [x] Add native packed legal-move generation and metadata-only snapshots as next experiments.
-- [ ] Validate both experiments across CI and compare new microbenchmarks against base.
+- [x] Validate both experiments across CI and compare new microbenchmarks against base (run 46167978822; all nine benchmark jobs passed, import-order lint correction committed separately).
+- [x] Upgrade GigaChess to 0.6.0 with a locked dependency and add a same-runner 0.5 vs 0.6 engine-only experiment.
+- [ ] Evaluate the paired engine experiment and remove its temporary CI job after recording results.
 - [x] Add independently pinned competitor adapters and controlled-position benchmarks.
 - [x] Configure GitHub Actions for Linux, Windows and macOS; all future benchmark runs use CI, not aiserver.
 - [ ] Add animation, idle, lifecycle, resize, and multi-board update comparisons; report distributions and metadata.
