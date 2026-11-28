@@ -64,7 +64,7 @@ import { type MoveHapticOptions, useMoveHaptics } from "./hooks/use-move-haptics
 import { type MoveSoundOptions, useMoveSound } from "./hooks/use-move-sound.js";
 import { useSelectionController } from "./hooks/use-selection-controller.js";
 import { inferControlledFeedbackDescriptors } from "./lib/controlled-feedback.js";
-import { getSquareAtPoint } from "./lib/geometry.js";
+import { getSquareAtPoint, queryPieceAt, squareOf } from "./lib/geometry.js";
 import { classifyMoveFeedback } from "./lib/move-feedback.js";
 import { imagePieceUrls } from "./pieces/create-image-piece-set.js";
 import { defaultPieces } from "./pieces/default-pieces.js";
@@ -84,11 +84,6 @@ interface PendingPromotion {
   readonly color: 0 | 1;
   readonly resolve: (piece: PieceType) => void;
   readonly cancel: () => void;
-}
-
-/** Interior colour-of from a cell code. Empty cell returns `0` defensively. */
-function colorOfCell(cell: number): 0 | 1 {
-  return (cell > 6 ? 1 : 0) as 0 | 1;
 }
 
 /** Flash duration — must outlive the WAAPI animation in IllegalFlashLayer. */
@@ -119,16 +114,6 @@ interface ParsedTransitionMove {
 
 interface FeedbackDescriptor {
   readonly kind: string;
-}
-
-function queryPieceAt(container: HTMLElement, square: string): HTMLElement | null {
-  return container.querySelector<HTMLElement>(`[data-piece-square="${square}"]`);
-}
-
-function squareIndexOfName(square: string): SquareIndex {
-  const file = square.charCodeAt(0) - 0x61;
-  const rank = Number(square[1]) - 1;
-  return ((rank << 3) | file) as SquareIndex;
 }
 
 function castleRookTransition(from: string, to: string): SquareTransition | null {
@@ -171,8 +156,8 @@ function parseTransitionMove(transition: PositionTransition): ParsedTransitionMo
   const to = parsed[2];
   if (from === undefined || to === undefined) return null;
   return {
-    from: squareIndexOfName(from),
-    to: squareIndexOfName(to),
+    from: squareOf(from)!,
+    to: squareOf(to)!,
     promotion: parsed[3] ?? null,
   };
 }
@@ -255,8 +240,8 @@ function schedulePositionAnimation(
       const piece = queryPieceAt(container, item.to);
       if (piece === null || typeof piece.animate !== "function") continue;
       const { dx, dy } = deltaFromTo(
-        squareIndexOfName(item.from),
-        squareIndexOfName(item.to),
+        squareOf(item.from)!,
+        squareOf(item.to)!,
         squareSize,
         orientation,
       );
@@ -665,7 +650,7 @@ export function Chessboard(props: ChessboardProps) {
     (from: SquareIndex, to: SquareIndex): void => {
       if (game === null) return;
       const fromCell = game.getSnapshot().board[from] ?? 0;
-      const color = colorOfCell(fromCell);
+      const color = colorOf(fromCell as BoardCell);
 
       const completeMove = (piece: PieceType): void => {
         const played = game.tryMove(from, to, piece);
@@ -826,7 +811,7 @@ export function Chessboard(props: ChessboardProps) {
       if (game === null) return;
       const snap = game.getSnapshot();
       const fromCell = snap.board[from] ?? 0;
-      const pieceColour = colorOfCell(fromCell);
+      const pieceColour = colorOf(fromCell as BoardCell);
 
       // Not our turn? Queue as a premove if allowed; otherwise reject with
       // the same red flash any other illegal move gets. Silently dropping

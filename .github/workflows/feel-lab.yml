@@ -75,6 +75,9 @@ jobs:
           test -s apps/benchmarks/feel-results/results.json
           test -s apps/benchmarks/feel-results/report.md
           grep -q '"PASS"' apps/benchmarks/feel-results/results.json
+      - name: Repeat rejected-move sound regression on macOS WebKit
+        working-directory: apps/benchmarks
+        run: bun x playwright test --config ./playwright.feel.config.ts --project=webkit-feel --grep 'rejected mouse move' --repeat-each=10 --workers=1 --reporter=list
       - name: Keep macOS browser report
         if: always()
         uses: actions/upload-artifact@v4

@@ -22,14 +22,25 @@ for (const library of libraries) {
       await client.send("Emulation.setCPUThrottlingRate", { rate });
       for (let repeat = 0; repeat < 3; repeat++) {
         const samples = [];
+        // Reset is itself an animated position change. Wait for actual
+        // geometry instead of relying on a fixed delay or propagating a
+        // transient "piece still moving" exception out of expect.poll.
         await page.evaluate(async (fen) => {
           const board = window.__controlledBench__!;
           await board.update(fen);
-          await new Promise<void>((resolve) => setTimeout(resolve, 250));
+          let correct = 0;
+          const start = performance.now();
+          while (performance.now() - start < 5000) {
+            await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+            try {
+              correct = board.placement() === fen.split(" ")[0] ? correct + 1 : 0;
+            } catch {
+              correct = 0;
+            }
+            if (correct >= 2 && performance.now() - start >= 120) return;
+          }
+          throw new Error(`Animated reset did not settle: ${fen}`);
         }, initial);
-        await expect
-          .poll(() => page.evaluate(() => window.__controlledBench__!.placement()))
-          .toBe(initial.split(" ")[0]);
         for (const item of positions) {
           const before = await client.send("Performance.getMetrics");
           const sample = await page.evaluate(async ({ fen, uci }) => {

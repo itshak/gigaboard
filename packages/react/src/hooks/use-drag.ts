@@ -49,7 +49,7 @@ import {
   type SquareIndex,
 } from "../core/index.js";
 import { CSS_VARS } from "../default-theme.js";
-import { algebraicOf, getSquareAtPoint } from "../lib/geometry.js";
+import { algebraicOf, getSquareAtPoint, queryPieceAt } from "../lib/geometry.js";
 import type { Orientation } from "../types.js";
 
 /** CSS variable the theme uses to control drag-origin opacity. */
@@ -188,7 +188,7 @@ export function useDrag(options: UseDragOptions): void {
     // the opt-in immediate-pickup experiment.
     const showDragGhost = (from: SquareIndex, cell: BoardCell, x: number, y: number): void => {
       const originLabel = algebraicOf(from);
-      originEl = container.querySelector<HTMLElement>(`[data-piece-square="${originLabel}"]`);
+      originEl = queryPieceAt(container, originLabel);
       if (originEl !== null) {
         originEl.style.opacity = `var(${GHOST_OPACITY_VAR}, 0.35)`;
       }

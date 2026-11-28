@@ -33,3 +33,9 @@
 - [x] Implement 120 ms controlled animation comparison for GigaBoard, Chessground and react-chessboard with final DOM geometry and task/settling measures.
 - [ ] Validate animated comparison in CI and investigate remaining gaps.
 - [ ] Profile losses, test optimizations, and verify performance and accessibility before merging.
+
+- [x] Diagnose PR #13 WebKit failure: trace points to reset setup before drag, not rejected-move playback; synchronize fixture commit, assert actual rejection and repeat ten times on macOS WebKit.
+- [x] Replace animation benchmark reset delay with bounded two-frame geometry settlement; keep exact final placement checks.
+- [ ] Confirm corrected fixtures in CI.
+- [x] PR #14 size overage 101 B; consolidate grid order, square parsing, piece lookup and color conversion without changing public size budget.
+- [ ] Validate recovered bundle size.

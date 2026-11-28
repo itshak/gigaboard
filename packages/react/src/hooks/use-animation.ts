@@ -32,7 +32,7 @@
 
 import { type ReactNode, type RefObject, useLayoutEffect, useRef } from "react";
 import type { AnimDescriptor, BoardModel, SquareIndex } from "../core/index.js";
-import { algebraicOf } from "../lib/geometry.js";
+import { algebraicOf, queryPieceAt } from "../lib/geometry.js";
 import type { AnimationOptions, Orientation } from "../types.js";
 import { useBoardSlice } from "./use-board-subscription.js";
 
@@ -160,21 +160,15 @@ function runAnimations(
       case "capture":
       case "en-passant":
       case "promotion": {
-        const toEl = container.querySelector<HTMLElement>(
-          `[data-piece-square="${algebraicOf(d.to)}"]`,
-        );
+        const toEl = queryPieceAt(container, algebraicOf(d.to));
         if (toEl === null) break;
         const { dx, dy } = deltaFromTo(d.from, d.to, sqSize, orientation);
         animateGlide(toEl, dx, dy, duration, easing);
         break;
       }
       case "castle": {
-        const kingEl = container.querySelector<HTMLElement>(
-          `[data-piece-square="${algebraicOf(d.kingTo)}"]`,
-        );
-        const rookEl = container.querySelector<HTMLElement>(
-          `[data-piece-square="${algebraicOf(d.rookTo)}"]`,
-        );
+        const kingEl = queryPieceAt(container, algebraicOf(d.kingTo));
+        const rookEl = queryPieceAt(container, algebraicOf(d.rookTo));
         if (kingEl !== null) {
           const { dx, dy } = deltaFromTo(d.kingFrom, d.kingTo, sqSize, orientation);
           animateGlide(kingEl, dx, dy, duration, easing);

@@ -12,30 +12,11 @@
 
 import { memo, type ReactNode, useEffect, useMemo } from "react";
 import type { BoardCell, BoardModel, SquareIndex } from "../core/index.js";
-import { algebraicOf } from "../lib/geometry.js";
+import { algebraicOf, buildSquareOrder } from "../lib/geometry.js";
 import type { Orientation, SquareContext } from "../types.js";
 import { injectFocusRingStyles, Square, squareFace } from "./square.js";
 
 /** Build the order squares should appear in for a given orientation. */
-function buildSquareOrder(orientation: Orientation): SquareIndex[] {
-  const squares: SquareIndex[] = [];
-  if (orientation === "white") {
-    // White at bottom: rank 7 (top) first, rank 0 (bottom) last.
-    for (let rank = 7; rank >= 0; rank--) {
-      for (let file = 0; file < 8; file++) {
-        squares.push((rank * 8 + file) as SquareIndex);
-      }
-    }
-  } else {
-    // Black at bottom: rank 0 (top) first, rank 7 (bottom) last, files flipped.
-    for (let rank = 0; rank < 8; rank++) {
-      for (let file = 7; file >= 0; file--) {
-        squares.push((rank * 8 + file) as SquareIndex);
-      }
-    }
-  }
-  return squares;
-}
 
 /** Props for {@link BoardGrid}. */
 export interface BoardGridProps {

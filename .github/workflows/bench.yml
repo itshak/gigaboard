@@ -154,7 +154,7 @@ jobs:
   # Temporary paired experiment: compare lightweight read-only grid against
   # the preceding verified branch on the same runner.
   render-ab:
-    if: github.event_name == 'pull_request' && github.head_ref == 'perf/lightweight-readonly-grid'
+    if: github.event_name == 'pull_request' && github.head_ref == 'perf/benchmark-correctness'
     name: Lightweight read-only grid paired experiment (${{ matrix.os }})
     strategy:
       fail-fast: false
