@@ -12,7 +12,7 @@
  * a pulse.
  */
 
-import { useLayoutEffect, useRef } from "react";
+import { memo, useLayoutEffect, useRef } from "react";
 import type { SquareIndex } from "../core/index.js";
 import { DEFAULT_ILLEGAL_FLASH_TINT } from "../default-theme.js";
 import type { Orientation } from "../types.js";
@@ -53,7 +53,10 @@ export interface IllegalFlashLayerProps {
  * renders a tinted div and kicks off a one-shot opacity animation via
  * WAAPI. No setState / re-render during the fade.
  */
-export function IllegalFlashLayer({ at, orientation }: IllegalFlashLayerProps) {
+export const IllegalFlashLayer = memo(function IllegalFlashLayer({
+  at,
+  orientation,
+}: IllegalFlashLayerProps) {
   const elRef = useRef<HTMLDivElement | null>(null);
 
   useLayoutEffect(() => {
@@ -91,4 +94,4 @@ export function IllegalFlashLayer({ at, orientation }: IllegalFlashLayerProps) {
       }}
     />
   );
-}
+});

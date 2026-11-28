@@ -165,3 +165,29 @@ it("native packed legal moves match the previous verbose adapter across position
     engine.dispose();
   }
 });
+
+it("cached FEN is canonical and invalidated across all mutation paths", () => {
+  const engine = createGigachessAdapter();
+  const start = engine.fen();
+  expect(engine.fen()).toBe(start);
+  expect(engine.makeMove(E2, E4)).not.toBeNull();
+  const after = engine.fen();
+  expect(after).not.toBe(start);
+  expect(after).toBe(new Chess(after).fen());
+  expect(engine.makeMove(E2, E4)).toBeNull();
+  expect(engine.fen()).toBe(after);
+  expect(engine.makeNullMove?.()).not.toBeNull();
+  expect(engine.fen()).not.toBe(after);
+  expect(engine.undo()).not.toBeNull();
+  expect(engine.fen()).toBe(after);
+  expect(engine.undo()).not.toBeNull();
+  expect(engine.fen()).toBe(start);
+  const raw = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1";
+  engine.load(raw);
+  expect(engine.fen()).toBe(new Chess(raw).fen());
+  expect(() => engine.load("invalid")).toThrow();
+  expect(engine.fen()).toBe(new Chess(raw).fen());
+  engine.reset();
+  expect(engine.fen()).toBe(start);
+  engine.dispose();
+});

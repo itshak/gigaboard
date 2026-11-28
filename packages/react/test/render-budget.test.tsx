@@ -12,7 +12,7 @@
 
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { Profiler, type ProfilerOnRenderCallback } from "react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Chessboard } from "../src/chessboard.js";
 import type { BoardModel, SquareIndex } from "../src/core/index.js";
 import { makeBoardModel } from "./helpers.js";
@@ -74,6 +74,22 @@ describe("render budget", () => {
     expect(afterMove - afterSelect).toBe(1);
 
     harness.unmount();
+  });
+
+  it("only the piece layer subscribes to each square when default labels are used", () => {
+    const subscribe = vi.spyOn(model, "subscribeSquare");
+    const { rerender, unmount } = render(<Chessboard game={model} />);
+    expect(subscribe).toHaveBeenCalledTimes(64);
+    const label = (square: SquareIndex, cell: number) => `${square}:${cell}`;
+    rerender(<Chessboard game={model} getSquareAriaLabel={label} />);
+    expect(subscribe).toHaveBeenCalledTimes(128);
+    expect(screen.getByRole("gridcell", { name: "12:1" })).toBeTruthy();
+    act(() => {
+      model.tryMove(12 as SquareIndex, 28 as SquareIndex);
+    });
+    expect(screen.getByRole("gridcell", { name: "12:0" })).toBeTruthy();
+    expect(screen.getByRole("gridcell", { name: "28:1" })).toBeTruthy();
+    unmount();
   });
 
   it("a click on an empty square with no selection triggers zero commits", () => {

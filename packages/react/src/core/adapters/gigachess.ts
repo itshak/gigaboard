@@ -120,6 +120,11 @@ interface NullUndo {
  */
 export function createGigachessAdapter(fen?: string): EngineAdapter {
   const chess = fen === undefined ? new Chess() : new Chess(fen);
+  // The adapter owns the mutable engine. Cache the canonical FEN, not the
+  // input string (which can contain a non-capturable en-passant square).
+  // Invalidate on every mutation including undo, pass and failed loads.
+  let cachedFen: string | undefined;
+  const currentFen = (): string => (cachedFen ??= chess.fen());
 
   // `Chess` owns its move history and has no notion of a pass, so passes
   // are tracked here in a stack that mirrors the ply order. An entry is
@@ -142,6 +147,7 @@ export function createGigachessAdapter(fen?: string): EngineAdapter {
       const fromAlg = algebraicOf(from);
       const toAlg = algebraicOf(to);
       const promo = promoChar(promotion);
+      cachedFen = undefined;
       const res = chess.move({
         from: fromAlg,
         to: toAlg,
@@ -176,6 +182,7 @@ export function createGigachessAdapter(fen?: string): EngineAdapter {
   const undo = (): PackedMove | null => {
     const top = plyStack.pop();
     if (top === undefined) return null;
+    cachedFen = undefined;
     // A pass owns the top slot — restore the state it mutated and hand back
     // the sentinel so callers see the same word `makeNullMove` produced.
     if (top !== null) {
@@ -263,6 +270,7 @@ export function createGigachessAdapter(fen?: string): EngineAdapter {
     const board = chess.boardInstance;
     const us = board.turn;
     if (!isEmpty(kingAttackers(board, us))) return null;
+    cachedFen = undefined;
 
     plyStack.push({
       turn: us,
@@ -311,7 +319,7 @@ export function createGigachessAdapter(fen?: string): EngineAdapter {
     makeNullMove,
     legalMoves,
     readBoard,
-    fen: () => chess.fen(),
+    fen: currentFen,
     turn: () => (chess.turn() === "w" ? Color.White : Color.Black),
     hash: (): ZobristKey => chess.zobrist(),
     inCheck: () => chess.inCheck(),
@@ -321,10 +329,12 @@ export function createGigachessAdapter(fen?: string): EngineAdapter {
     // history, so the mirrored ply stack has to go with it — otherwise a
     // later `undo()` would unmake a ply that no longer exists.
     load: (f: string): void => {
+      cachedFen = undefined;
       chess.load(f);
       clearPlyStack();
     },
     reset: (): void => {
+      cachedFen = undefined;
       chess.reset();
       clearPlyStack();
     },

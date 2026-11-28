@@ -10,6 +10,7 @@
  * intercepts clicks; the piece on top remains fully interactive.
  */
 
+import { memo } from "react";
 import type { BoardCell, BoardModel, SquareIndex } from "../core/index.js";
 import { CSS_VARS } from "../default-theme.js";
 import { useBoardSlice } from "../hooks/use-board-subscription.js";
@@ -60,11 +61,11 @@ export interface CheckLayerProps {
  * `board` slice is only observed during those commits — untouched during
  * the overwhelming majority of moves.
  */
-export function CheckLayer({ model, orientation }: CheckLayerProps) {
+export const CheckLayer = memo(function CheckLayer({ model, orientation }: CheckLayerProps) {
   const inCheck = useBoardSlice(model, (s) => s.inCheck);
   if (!inCheck) return null;
   return <CheckLayerInner model={model} orientation={orientation} />;
-}
+});
 
 function CheckLayerInner({ model, orientation }: CheckLayerProps) {
   const turn = useBoardSlice(model, (s) => s.turn) as 0 | 1;

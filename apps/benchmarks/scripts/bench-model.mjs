@@ -25,6 +25,7 @@ function measure(name, fn, iterations = N) {
 const arrow = makeArrow(12, 28, "green");
 const premove = makePremove(12, 28);
 const results = [
+  measure("repeated FEN read", () => { checksum += engine.fen().length; }),
   measure("readBoard start", () => { engine.readBoard(buf); checksum += buf[12]; }),
   measure("cached isLegal e2e4", () => { if (model.isLegal(12, 28)) checksum++; }),
   measure("legalMoves all", () => { checksum += engine.legalMoves().length; }, Math.min(N, 20000)),

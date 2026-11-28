@@ -17,7 +17,7 @@
  * snapshot so no extra engine call is required.
  */
 
-import { useMemo } from "react";
+import { memo, useMemo } from "react";
 import { type BoardModel, decodePackedMove, type PackedMove } from "../core/index.js";
 import { useBoardSlice } from "../hooks/use-board-subscription.js";
 
@@ -119,7 +119,7 @@ export interface LiveRegionProps {
  * visually-hidden `aria-live="polite"` region with a human-readable
  * description of the most recent move.
  */
-export function LiveRegion({ model }: LiveRegionProps) {
+export const LiveRegion = memo(function LiveRegion({ model }: LiveRegionProps) {
   // Subscribe to `lastMove` only. The board bytes relevant to the
   // announcement (the `to` square) are read lazily inside the memo via
   // `getSnapshot()`, so we never wake on unrelated commits (arrow draw,
@@ -150,4 +150,4 @@ export function LiveRegion({ model }: LiveRegionProps) {
       {message}
     </div>
   );
-}
+});

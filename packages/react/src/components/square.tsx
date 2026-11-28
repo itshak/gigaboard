@@ -117,7 +117,10 @@ function SquareImpl({
   const file = index & 7;
   const rank = index >> 3;
   const isLight = (file + rank) % 2 === 1;
-  const cell = useSquareCell(model, index) as BoardCell;
+  // Default labels only contain coordinates. Subscribe to piece bytes
+  // only when the host actually consumes them for labels or focus events.
+  const needsCell = getSquareAriaLabel !== undefined || onFocus !== undefined;
+  const cell = useSquareCell(needsCell ? model : null, index) as BoardCell;
   const label = getSquareAriaLabel ? getSquareAriaLabel(index, cell) : algebraicOf(index);
 
   const internalRef = useRef<HTMLDivElement | null>(null);

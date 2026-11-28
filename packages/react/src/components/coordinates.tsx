@@ -9,6 +9,7 @@
  * label contrasts against whichever square it sits on.
  */
 
+import { memo } from "react";
 import { CSS_VARS } from "../default-theme.js";
 import type { Orientation, RanksPosition } from "../types.js";
 
@@ -25,7 +26,10 @@ export interface CoordinatesProps {
  * Overlay of file and rank labels. `pointer-events: none` so clicks fall
  * through to squares underneath.
  */
-export function Coordinates({ orientation, ranksPosition = "left" }: CoordinatesProps) {
+export const Coordinates = memo(function Coordinates({
+  orientation,
+  ranksPosition = "left",
+}: CoordinatesProps) {
   const ranksOnRight = ranksPosition === "right";
   return (
     <div
@@ -93,4 +97,4 @@ export function Coordinates({ orientation, ranksPosition = "left" }: Coordinates
       })}
     </div>
   );
-}
+});
