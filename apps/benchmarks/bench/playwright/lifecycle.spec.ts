@@ -25,13 +25,18 @@ for (const library of libraries) {
       if (value === undefined) throw new Error("Missing TaskDuration");
       return value * 1000;
     };
-    const samples: Record<string, number[]> = { mount: [], resize: [], idle: [], destroy: [] };
+    const samples: Record<"mount" | "resize" | "idle" | "destroy", number[]> = {
+      mount: [],
+      resize: [],
+      idle: [],
+      destroy: [],
+    };
     const remainingNodes: number[] = [];
     for (let i = 0; i < 5; i++) {
       expect(await page.evaluate(() => window.__controlledBench__!.placement())).toBe(initial);
       let before = await task();
       await page.waitForTimeout(300);
-      samples.idle!.push((await task()) - before);
+      samples.idle.push((await task()) - before);
       before = await task();
       await page.evaluate(async () => {
         const host = document.getElementById("board")!;
@@ -41,7 +46,7 @@ for (const library of libraries) {
           requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
         );
       });
-      samples.resize!.push((await task()) - before);
+      samples.resize.push((await task()) - before);
       expect(await page.evaluate(() => window.__controlledBench__!.placement())).toBe(initial);
       before = await task();
       const left = await page.evaluate(async () => {
@@ -52,7 +57,7 @@ for (const library of libraries) {
         );
         return document.getElementById("board")!.childElementCount;
       });
-      samples.destroy!.push((await task()) - before);
+      samples.destroy.push((await task()) - before);
       remainingNodes.push(left);
       await page.evaluate(() => {
         const host = document.getElementById("board")!;
@@ -62,7 +67,7 @@ for (const library of libraries) {
       });
       before = await task();
       await page.evaluate(() => window.__controlledRemount__!());
-      samples.mount!.push((await task()) - before);
+      samples.mount.push((await task()) - before);
     }
     expect(await page.evaluate(() => window.__controlledBench__!.placement())).toBe(initial);
     await page.evaluate(() => window.__controlledBench__!.destroy());

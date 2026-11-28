@@ -8,8 +8,9 @@
  * order by asserting no square holds `tabindex=0`.
  */
 
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { Chessboard } from "../src/chessboard.js";
 import type { BoardModel } from "../src/core/index.js";
 import {
   installBoardGeometry,
@@ -45,6 +46,15 @@ describe("viewOnly", () => {
     for (const sq of squares) {
       expect(sq.getAttribute("tabindex")).toBe("-1");
     }
+  });
+
+  it("does not allocate drag ghosts until dragging is enabled", () => {
+    const { rerender } = render(<Chessboard game={model} viewOnly />);
+    expect(container().querySelector('[data-layer="drag"]')).toBeNull();
+    rerender(<Chessboard game={model} />);
+    expect(container().querySelectorAll("[data-drag-cell]")).toHaveLength(12);
+    rerender(<Chessboard game={model} allowDrag={false} />);
+    expect(container().querySelector('[data-layer="drag"]')).toBeNull();
   });
 
   it("ignores drag attempts", () => {

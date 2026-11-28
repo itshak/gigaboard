@@ -1053,10 +1053,11 @@ export function Chessboard(props: ChessboardProps) {
           runtime={animationRuntime}
         />
       ) : null}
-      <DragLayer ref={dragLayerRef} pieces={pieces} />
+      {dragEnabled && game !== null ? <DragLayer ref={dragLayerRef} pieces={pieces} /> : null}
       {game !== null ? (
         <ArrowsLayer
           ref={arrowsLayerRef}
+          previewEnabled={arrowGestureEnabled}
           model={game}
           orientation={orientation}
           palette={palette}
