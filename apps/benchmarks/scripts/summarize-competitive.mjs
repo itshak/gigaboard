@@ -28,7 +28,7 @@ function walk(suite) {
             }
           } else {
             const samples = data.samples.map(r => r.taskMs);
-            rows.push({ library: data.library, rate: data.rate, scenario: data.mode + " task duration", count: samples.length, p50: percentile(samples, .5), p95: percentile(samples, .95) });
+            rows.push({ library: ({ ultra: "gigaboard", cg: "chessground", rcb: "react-chessboard" })[data.library] ?? data.library, rate: data.rate, scenario: data.mode + " task duration", count: samples.length, p50: percentile(samples, .5), p95: percentile(samples, .95) });
           }
         }
       }

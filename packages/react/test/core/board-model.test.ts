@@ -62,6 +62,40 @@ describe("createBoardModel — actions", () => {
     expect(model.getSnapshot().legalTargets.size).toBe(0);
   });
 
+  it("metadata commits reuse position and target data without engine reads", () => {
+    const before = model.getSnapshot();
+    const read = vi.spyOn(model.engine, "readBoard");
+    const gameOver = vi.spyOn(model.engine, "isGameOver");
+    const square = vi.fn();
+    const global = vi.fn();
+    model.subscribeSquare(E2, square);
+    model.subscribe(global);
+    model.selectSquare(E2);
+    const selected = model.getSnapshot();
+    expect(selected.board).toBe(before.board);
+    expect(selected.legalTargets.has(E4)).toBe(true);
+    model.addArrow(makeArrow(E2, E4, "green"));
+    model.queuePremove(makePremove(E2, E4));
+    const metadata = model.getSnapshot();
+    expect(metadata.board).toBe(before.board);
+    expect(metadata.legalTargets).toBe(selected.legalTargets);
+    expect(metadata.arrows).toHaveLength(1);
+    expect(metadata.premoves).toHaveLength(1);
+    expect(model.lastAnimations).toHaveLength(0);
+    expect(read).not.toHaveBeenCalled();
+    expect(gameOver).not.toHaveBeenCalled();
+    expect(square).not.toHaveBeenCalled();
+    expect(global).toHaveBeenCalledTimes(3);
+    model.clearPremoves();
+    expect(model.tryMove(E2, E4)).not.toBeNull();
+    expect(model.getSnapshot().board).not.toBe(before.board);
+    expect(model.getSnapshot().board[E4]).toBe(BOARD_CELL_WP);
+    expect(read).toHaveBeenCalled();
+    expect(gameOver).toHaveBeenCalled();
+    expect(square).toHaveBeenCalledTimes(1);
+    expect(before.board[E2]).toBe(BOARD_CELL_WP);
+  });
+
   it("tryMove(e2, e4) advances the game", () => {
     const m = model.tryMove(E2, E4);
     expect(m).not.toBeNull();

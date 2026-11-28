@@ -204,7 +204,7 @@ export interface BoardModel {
   readonly drag: DragController;
   /** Statistics view of the legal-move cache (for benchmarks). */
   readonly legalMoveCache: LegalMoveIndex;
-  /** The underlying engine adapter, for escape-hatch callers. */
+  /** The underlying engine adapter for queries. Mutating it directly bypasses model state; use model actions for mutations. */
   readonly engine: EngineAdapter;
   /**
    * The animation descriptors produced by the most recent commit. Empty on
@@ -266,13 +266,15 @@ export function createBoardModel(
     return candidate !== to && isKingOn(from) ? candidate : to;
   };
 
-  const computeLegalTargets = (fromBoard: Uint8Array): ReadonlySet<SquareIndex> => {
+  const computeLegalTargets = (
+    fromBoard: Uint8Array,
+    hash: BoardSnapshot["hash"],
+  ): ReadonlySet<SquareIndex> => {
     if (selected === null) return EMPTY_SET;
     const pieceOnSquare = fromBoard[selected];
     // No piece there → no targets (avoids a WASM call).
     if (pieceOnSquare === 0 || pieceOnSquare === undefined) return EMPTY_SET;
 
-    const hash = engine.hash();
     let tos = legalMoveIndex.get(hash, selected);
     if (tos === undefined) {
       const moves = engine.legalMoves(selected);
@@ -308,11 +310,12 @@ export function createBoardModel(
 
   const buildSnapshot = (): BoardSnapshot => {
     const board = readBoardCopy();
-    const legalTargets = computeLegalTargets(board);
+    const hash = engine.hash();
+    const legalTargets = computeLegalTargets(board, hash);
     const snap: BoardSnapshot = {
       board,
       turn: engine.turn(),
-      hash: engine.hash(),
+      hash,
       lastMove,
       selected,
       legalTargets,
@@ -339,6 +342,24 @@ export function createBoardModel(
     store.commit(next);
   };
 
+  // Metadata-only actions do not change the engine position. Reuse the
+  // immutable position data and unchanged target set instead of reading 64
+  // squares, checking game-over and planning an empty animation on every
+  // selection, arrow or premove update. Engine mutations belong to the model.
+  const commitMetadata = (): void => {
+    const prev = store.getSnapshot();
+    const next: BoardSnapshot = {
+      ...prev,
+      selected,
+      legalTargets:
+        selected === prev.selected ? prev.legalTargets : computeLegalTargets(prev.board, prev.hash),
+      arrows: arrowModel.arrows,
+      premoves: premoveBuffer.all,
+    };
+    lastAnimations = [];
+    store.commit(freezeSnapshots ? Object.freeze(next) : next);
+  };
+
   const tryApplyPremoves = (): PackedMove | null => {
     let last: PackedMove | null = null;
     while (premoveBuffer.length > 0) {
@@ -360,7 +381,7 @@ export function createBoardModel(
   const selectSquare = (index: SquareIndex | null): void => {
     if (selected === index) return;
     selected = index;
-    commitWith(null);
+    commitMetadata();
   };
 
   const tryMove = (
@@ -529,7 +550,7 @@ export function createBoardModel(
       return;
     }
     arrowModel.setManaged(managedArrows);
-    if (arrowModel.lastChanged) commitWith(null);
+    if (arrowModel.lastChanged) commitMetadata();
   };
 
   const reset = (): void => {
@@ -605,45 +626,45 @@ export function createBoardModel(
 
   const addArrow = (arrow: Arrow): void => {
     arrowModel.add(arrow);
-    if (arrowModel.lastChanged) commitWith(null);
+    if (arrowModel.lastChanged) commitMetadata();
   };
   const removeArrow = (arrow: Arrow): void => {
     arrowModel.remove(arrow);
-    if (arrowModel.lastChanged) commitWith(null);
+    if (arrowModel.lastChanged) commitMetadata();
   };
   const toggleArrow = (arrow: Arrow): void => {
     arrowModel.toggle(arrow);
-    if (arrowModel.lastChanged) commitWith(null);
+    if (arrowModel.lastChanged) commitMetadata();
   };
   const clearArrows = (): void => {
     arrowModel.clear();
-    if (arrowModel.lastChanged) commitWith(null);
+    if (arrowModel.lastChanged) commitMetadata();
   };
   const clearUserArrows = (): void => {
     arrowModel.clearUser();
-    if (arrowModel.lastChanged) commitWith(null);
+    if (arrowModel.lastChanged) commitMetadata();
   };
   const clearManagedArrows = (): void => {
     arrowModel.clearManaged();
-    if (arrowModel.lastChanged) commitWith(null);
+    if (arrowModel.lastChanged) commitMetadata();
   };
   const setArrows = (arrows: readonly Arrow[]): void => {
     arrowModel.setAll(arrows);
-    if (arrowModel.lastChanged) commitWith(null);
+    if (arrowModel.lastChanged) commitMetadata();
   };
   const setManagedArrows = (arrows: readonly Arrow[]): void => {
     arrowModel.setManaged(arrows);
-    if (arrowModel.lastChanged) commitWith(null);
+    if (arrowModel.lastChanged) commitMetadata();
   };
 
   const queuePremove = (premove: Premove): void => {
     premoveBuffer.push(premove);
-    commitWith(null);
+    commitMetadata();
   };
   const clearPremoves = (): void => {
     if (premoveBuffer.length === 0) return;
     premoveBuffer.clear();
-    commitWith(null);
+    commitMetadata();
   };
 
   const dispose = (): void => {

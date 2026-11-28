@@ -129,21 +129,36 @@ it("native packed legal moves match the previous verbose adapter across position
       engine.load(fen);
       for (let ply = 0; ply < 40; ply++) {
         const verbose = new Chess(engine.fen()).moves({ verbose: true });
-        const expected = verbose.map((m) => {
-          if (m.flags.includes("k")) return packMove(m.color === "w" ? 4 : 60, m.color === "w" ? 7 : 63);
-          if (m.flags.includes("q")) return packMove(m.color === "w" ? 4 : 60, m.color === "w" ? 0 : 56);
-          return packMove(square(m.from), square(m.to), m.promotion ? " nbrq".indexOf(m.promotion) : 0);
-        }).sort((a, b) => a - b);
+        const expected = verbose
+          .map((m) => {
+            if (m.flags.includes("k"))
+              return packMove(m.color === "w" ? 4 : 60, m.color === "w" ? 7 : 63);
+            if (m.flags.includes("q"))
+              return packMove(m.color === "w" ? 4 : 60, m.color === "w" ? 0 : 56);
+            return packMove(
+              square(m.from),
+              square(m.to),
+              m.promotion ? " nbrq".indexOf(m.promotion) : 0,
+            );
+          })
+          .sort((a, b) => a - b);
         const actual = engine.legalMoves();
         expect([...actual].sort((a, b) => a - b)).toEqual(expected);
         for (let from = 0; from < 64; from++) {
-          expect([...engine.legalMoves(from as SquareIndex)].sort((a, b) => a - b))
-            .toEqual(expected.filter((m) => (m & 63) === from));
+          expect([...engine.legalMoves(from as SquareIndex)].sort((a, b) => a - b)).toEqual(
+            expected.filter((m) => (m & 63) === from),
+          );
         }
         if (!actual.length) break;
         seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
         const move = unpackMove(actual[seed % actual.length]!);
-        expect(engine.makeMove(move.from as SquareIndex, move.to as SquareIndex, move.promo === 0 ? undefined : (move.promo as PieceType))).not.toBeNull();
+        expect(
+          engine.makeMove(
+            move.from as SquareIndex,
+            move.to as SquareIndex,
+            move.promo === 0 ? undefined : (move.promo as PieceType),
+          ),
+        ).not.toBeNull();
       }
     }
   } finally {

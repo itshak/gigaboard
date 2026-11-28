@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { cpus, platform, arch, release } from "node:os";
 import { performance } from "node:perf_hooks";
-import { createBoardModel, createGigachessAdapter } from "gigaboard/core";
+import { createBoardModel, createGigachessAdapter, makeArrow, makePremove } from "gigaboard/core";
 
 const N = Number(process.env.MODEL_BENCH_ITERS ?? 100000);
 const engine = createGigachessAdapter();
@@ -22,9 +22,16 @@ function measure(name, fn, iterations = N) {
   const sorted = [...samples].sort((a, b) => a - b);
   return { name, iterations, medianNs: sorted[3], samplesNs: samples };
 }
+const arrow = makeArrow(12, 28, "green");
+const premove = makePremove(12, 28);
 const results = [
   measure("readBoard start", () => { engine.readBoard(buf); checksum += buf[12]; }),
   measure("cached isLegal e2e4", () => { if (model.isLegal(12, 28)) checksum++; }),
+  measure("legalMoves all", () => { checksum += engine.legalMoves().length; }, Math.min(N, 20000)),
+  measure("legalMoves e2", () => { checksum += engine.legalMoves(12).length; }, Math.min(N, 20000)),
+  measure("selection toggle", () => { model.selectSquare(12); model.selectSquare(null); }, Math.min(N, 20000)),
+  measure("arrow toggle", () => { model.toggleArrow(arrow); model.toggleArrow(arrow); }, Math.min(N, 20000)),
+  measure("premove cycle", () => { model.queuePremove(premove); model.clearPremoves(); }, Math.min(N, 20000)),
   measure("makeMove + undo", () => {
     if (model.tryMove(12, 28) === null || model.undo() === null) throw new Error("Move failed");
   }, Math.min(N, 20000)),
