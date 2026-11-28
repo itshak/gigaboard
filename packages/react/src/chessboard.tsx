@@ -432,10 +432,18 @@ export function Chessboard(props: ChessboardProps) {
 
   // 64-slot refs array populated by each `<Square/>` on mount. The
   // selection controller reads this to paint highlights imperatively.
-  const squareRefs = useRef<Array<HTMLElement | null>>(new Array(64).fill(null));
-  const setSquareRef = useCallback((index: SquareIndex, el: HTMLElement | null) => {
-    squareRefs.current[index] = el;
-  }, []);
+  const interactiveSquareRefs = useRef<Array<HTMLElement | null>>(new Array(64).fill(null));
+  const plainSquareRefs = useRef<Array<HTMLElement | null>>(new Array(64).fill(null));
+  // Separate ref stores force highlight controllers to rebind and repaint
+  // if the host switches between lightweight and customizable grids.
+  const plainGrid = viewOnly && !renderSquare && !getSquareAriaLabel && !onSquareFocus;
+  const squareRefs = plainGrid ? plainSquareRefs : interactiveSquareRefs;
+  const setSquareRef = useCallback(
+    (index: SquareIndex, el: HTMLElement | null) => {
+      squareRefs.current[index] = el;
+    },
+    [squareRefs],
+  );
 
   // Set to `true` whenever the next model commit is the result of a drag
   // (or a promotion dialog opened by a drag). `<AnimationRunner/>` reads

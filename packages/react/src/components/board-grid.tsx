@@ -10,10 +10,11 @@
  * layers inside the board container.
  */
 
-import { memo, type ReactNode, useMemo } from "react";
+import { memo, type ReactNode, useEffect, useMemo } from "react";
 import type { BoardCell, BoardModel, SquareIndex } from "../core/index.js";
+import { algebraicOf } from "../lib/geometry.js";
 import type { Orientation, SquareContext } from "../types.js";
-import { Square } from "./square.js";
+import { injectFocusRingStyles, Square, squareFace } from "./square.js";
 
 /** Build the order squares should appear in for a given orientation. */
 function buildSquareOrder(orientation: Orientation): SquareIndex[] {
@@ -84,6 +85,17 @@ export const BoardGrid = memo(function BoardGrid({
   onSquareFocus,
 }: BoardGridProps) {
   const squares = useMemo(() => buildSquareOrder(orientation), [orientation]);
+  const plain = readOnly === true && !renderSquare && !getSquareAriaLabel && !onSquareFocus;
+  useEffect(injectFocusRingStyles, []);
+  const plainSquares = useMemo(
+    () =>
+      plain
+        ? squares.map((index) =>
+            squareFace(index, algebraicOf(index), false, (el) => setSquareRef?.(index, el)),
+          )
+        : null,
+    [plain, squares, setSquareRef],
+  );
 
   return (
     <div
@@ -100,19 +112,20 @@ export const BoardGrid = memo(function BoardGrid({
         gridTemplateRows: "repeat(8, 1fr)",
       }}
     >
-      {squares.map((index) => (
-        <Square
-          key={index}
-          index={index}
-          onClick={onSquareClick}
-          isFocused={focusedSquare === index}
-          model={model}
-          getSquareAriaLabel={getSquareAriaLabel}
-          onFocus={onSquareFocus}
-          {...(renderSquare !== undefined ? { renderSquare } : {})}
-          {...(setSquareRef !== undefined ? { setSquareRef } : {})}
-        />
-      ))}
+      {plainSquares ??
+        squares.map((index) => (
+          <Square
+            key={index}
+            index={index}
+            onClick={onSquareClick}
+            isFocused={focusedSquare === index}
+            model={model}
+            getSquareAriaLabel={getSquareAriaLabel}
+            onFocus={onSquareFocus}
+            {...(renderSquare !== undefined ? { renderSquare } : {})}
+            {...(setSquareRef !== undefined ? { setSquareRef } : {})}
+          />
+        ))}
     </div>
   );
 });

@@ -19,7 +19,9 @@
 - [x] Consolidate duplicate FEN piece mapping, slot markup, geometry, image styles, filters and animation helpers without changing the size budget.
 - [x] First consolidation recovered 336 B (46196219330); 41 B remains above the unchanged limit.
 - [x] Share controlled/ordinary animation geometry, defaults, WAAPI call and promotion detection.
-- [ ] Validate the additional bundle reduction in PR #13.
+- [x] PR #13 b04a64e bundle 27.96 KB, original 28 KB limit passed; CI and visual regression green.
+- [x] Experiment with plain read-only grid host nodes instead of 64 hook-heavy square components; shared markup and ref rebinding preserve accessible roles and highlights.
+- [ ] Compare lightweight grid against b04a64e on three OS and validate toggling read-only/custom labels.
 - [x] Extend image-node reuse experimentally to interactive boards with animation explicitly disabled; preserve drag opacity, custom renderers and animated paths.
 - [ ] Validate interactive reuse against b2909b4; check existing mutation budget, verified drag DOM, sound and accessibility tests.
 - [x] Add independently pinned competitor adapters and controlled-position benchmarks.
