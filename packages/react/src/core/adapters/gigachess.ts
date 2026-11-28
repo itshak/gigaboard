@@ -18,7 +18,7 @@ import {
 import { Chess } from "gigachess/chessjs";
 import type { EngineAdapter } from "../engine-adapter.js";
 import type { PackedMove, PieceType, SquareIndex, ZobristKey } from "../types.js";
-import { Color, encodeBoardCell, NULL_MOVE_WORD, packMove, unpackMove } from "../types.js";
+import { Color, NULL_MOVE_WORD, packMove, unpackMove } from "../types.js";
 
 // Eagerly trigger background loading of magic and zobrist tables
 void ensureMagicTablesLoaded().catch(() => {});
@@ -70,6 +70,28 @@ function promoChar(piece?: PieceType): string | undefined {
       return "q";
     default:
       return undefined;
+  }
+}
+
+/** Write one role from its 64-bit (two 32-bit halves) occupancy. */
+function writeRole(
+  out: Uint8Array,
+  role: { readonly lo: number; readonly hi: number },
+  whiteCell: number,
+  whiteLo: number,
+  whiteHi: number,
+): void {
+  let lo = role.lo;
+  let hi = role.hi;
+  while (lo !== 0) {
+    const bit = lo & -lo;
+    out[31 - Math.clz32(bit)] = (whiteLo & bit) !== 0 ? whiteCell : whiteCell + 6;
+    lo &= lo - 1;
+  }
+  while (hi !== 0) {
+    const bit = hi & -hi;
+    out[63 - Math.clz32(bit)] = (whiteHi & bit) !== 0 ? whiteCell : whiteCell + 6;
+    hi &= hi - 1;
   }
 }
 
@@ -229,12 +251,17 @@ export function createGigachessAdapter(fen?: string): EngineAdapter {
     }
     out.fill(0);
     const b = chess.boardInstance;
-    for (let sq = 0; sq < 64; sq++) {
-      const p = b.pieceAt(sq);
-      if (p !== undefined) {
-        out[sq] = encodeBoardCell(p.color as unknown as Color, p.role as unknown as PieceType);
-      }
-    }
+    const whiteLo = b.white.lo;
+    const whiteHi = b.white.hi;
+
+    // Walk only occupied bits, once per role. Avoid 64 pieceAt() calls,
+    // role searches and temporary piece/square-set objects per snapshot.
+    writeRole(out, b.pawn, 1, whiteLo, whiteHi);
+    writeRole(out, b.knight, 2, whiteLo, whiteHi);
+    writeRole(out, b.bishop, 3, whiteLo, whiteHi);
+    writeRole(out, b.rook, 4, whiteLo, whiteHi);
+    writeRole(out, b.queen, 5, whiteLo, whiteHi);
+    writeRole(out, b.king, 6, whiteLo, whiteHi);
   };
 
   /**

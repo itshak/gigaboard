@@ -311,6 +311,7 @@ function schedulePositionAnimation(
 function syncPositionFen(
   game: NonNullable<ChessboardProps["game"]>,
   targetFen: string,
+  positionChanged: boolean,
   transition: PositionTransition | null | undefined,
   managedArrows: ChessboardProps["managedArrows"],
   preserveUserArrows: boolean | undefined,
@@ -318,7 +319,6 @@ function syncPositionFen(
   animation: AnimationOptions | undefined,
   orientation: Orientation,
 ): boolean {
-  const positionChanged = game.engine.fen() !== targetFen;
   const durationMs = animation?.durationMs ?? DEFAULT_POSITION_SYNC_DURATION_MS;
   const easing = animation?.easing ?? DEFAULT_POSITION_SYNC_EASING;
   const shouldAnimate =
@@ -510,6 +510,7 @@ export function Chessboard(props: ChessboardProps) {
         syncPositionFen(
           game,
           positionFen,
+          false,
           positionTransition,
           managedArrows,
           preserveUserArrowsOnPositionSync,
@@ -522,6 +523,7 @@ export function Chessboard(props: ChessboardProps) {
       // speculative tryMove time. Repeated arrow/visual renders have the
       // same positionFen and therefore cannot replay the cue.
       if (
+        soundOptions.enabled !== false &&
         soundOptions.trigger === "position" &&
         previousFeedbackFen !== null &&
         previousFeedbackFen !== positionFen
@@ -540,6 +542,7 @@ export function Chessboard(props: ChessboardProps) {
     const positionChanged = syncPositionFen(
       game,
       positionFen,
+      true,
       positionTransition,
       managedArrows,
       preserveUserArrowsOnPositionSync,
@@ -553,32 +556,39 @@ export function Chessboard(props: ChessboardProps) {
       return;
     }
 
+    if (soundOptions.enabled === false && hapticOptions.enabled === false) return;
     const snapshot = game.getSnapshot();
     const feedbackDescriptors =
       controlledFeedbackDescriptors(positionTransition, previousSnapshot.board, snapshot.board) ??
       game.lastAnimations;
     const feedbackSnapshot =
       positionTransition?.direction === "backward" ? previousSnapshot : snapshot;
-    triggerMoveSound(
-      classifyMoveFeedback(
-        feedbackDescriptors,
-        feedbackSnapshot,
-        soundOptions.perspective,
-        soundOptions.cuePolicy,
-      ),
-    );
-    triggerMoveHaptic(
-      classifyMoveFeedback(feedbackDescriptors, feedbackSnapshot, hapticOptions.perspective),
-    );
+    if (soundOptions.enabled !== false) {
+      triggerMoveSound(
+        classifyMoveFeedback(
+          feedbackDescriptors,
+          feedbackSnapshot,
+          soundOptions.perspective,
+          soundOptions.cuePolicy,
+        ),
+      );
+    }
+    if (hapticOptions.enabled !== false) {
+      triggerMoveHaptic(
+        classifyMoveFeedback(feedbackDescriptors, feedbackSnapshot, hapticOptions.perspective),
+      );
+    }
   }, [
     animation,
     game,
+    hapticOptions.enabled,
     hapticOptions.perspective,
     positionFen,
     positionTransition,
     managedArrows,
     preserveUserArrowsOnPositionSync,
     orientation,
+    soundOptions.enabled,
     soundOptions.perspective,
     soundOptions.cuePolicy,
     soundOptions.trigger,

@@ -116,11 +116,17 @@ export function CgApp() {
     const api: GbBench = {
       library: "cg",
       ready: readyRef.current?.promise ?? Promise.resolve(),
+      position: () => cgRef.current!.getFen(),
       async playMove(from, to) {
-        // Chessground's `.move(orig, dest)` triggers its `movable.events.after`
-        // callback which updates the chess.js model. We drive moves
-        // through that path for parity with a real user click-to-move.
-        cgRef.current?.move(from as Key, to as Key);
+        // The imperative API does not run the user-move callback.
+        // Advance the rules engine explicitly and render the accepted FEN.
+        chessRef.current.move({ from, to, promotion: "q" });
+        cgRef.current?.set({
+          fen: chessRef.current.fen(),
+          turnColor: chessRef.current.turn() === "w" ? "white" : "black",
+          lastMove: [from as Key, to as Key],
+          movable: { dests: computeDests() },
+        });
         await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(null))));
       },
       async dragFromTo(from, to, steps = 32) {

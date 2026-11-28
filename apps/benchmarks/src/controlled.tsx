@@ -1,0 +1,205 @@
+import type { ReactNode } from "react";
+
+export type ControlledLibrary =
+  | "gigaboard"
+  | "chessground"
+  | "react-chessboard"
+  | "lightsquare"
+  | "cm-chessboard"
+  | "chessiro"
+  | "ultrachess";
+
+type Adapter = {
+  update(fen: string): void | Promise<void>;
+  placement(): string;
+  destroy(): void;
+};
+
+interface ControlledHarness extends Adapter {
+  mountMs: number;
+}
+
+declare global {
+  interface Window {
+    __controlledBench__?: ControlledHarness;
+    __controlledError__?: string;
+  }
+}
+
+const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+const placement = (fen: string) => fen.split(" ")[0]!;
+
+// These two controlled React libraries do not expose a position getter.
+// Read the rendered pieces and their actual screen coordinates instead.
+function renderedPlacement(host: HTMLElement, selector: string, pieceAttr: string): string {
+  const rect = host.getBoundingClientRect();
+  const cells = Array<string>(64).fill("");
+  for (const el of host.querySelectorAll<HTMLElement>(selector)) {
+    const value = el.getAttribute(pieceAttr);
+    if (!value || !/^[wb][PNBRQK]$/.test(value)) continue;
+    const bounds = el.getBoundingClientRect();
+    const file = Math.floor(((bounds.x + bounds.width / 2 - rect.x) / rect.width) * 8);
+    const row = Math.floor(((bounds.y + bounds.height / 2 - rect.y) / rect.height) * 8);
+    if (file < 0 || file > 7 || row < 0 || row > 7) throw new Error("Piece outside board");
+    if (cells[row * 8 + file]) throw new Error("Duplicate rendered square");
+    cells[row * 8 + file] = value[0] === "w" ? value[1]! : value[1]!.toLowerCase();
+  }
+  return Array.from({ length: 8 }, (_, row) => {
+    let out = "";
+    let empty = 0;
+    for (const cell of cells.slice(row * 8, row * 8 + 8)) {
+      if (!cell) empty++;
+      else {
+        if (empty) out += empty;
+        out += cell;
+        empty = 0;
+      }
+    }
+    return out + (empty || "");
+  }).join("/");
+}
+
+async function prepare(
+  library: ControlledLibrary,
+  host: HTMLElement,
+): Promise<() => Adapter | Promise<Adapter>> {
+  if (library === "lightsquare") {
+    const { lightsquare } = await import("@kibitzo/lightsquare");
+    await import("@kibitzo/lightsquare/lightsquare.css");
+    await import("@kibitzo/lightsquare/pieces/cburnett.css");
+    return () => {
+      const board = lightsquare(host, { position: START, movable: "none" });
+      return {
+        update: (fen) => board.set({ position: fen }, { animate: false }),
+        placement: () => placement(board.position()),
+        destroy: () => board.destroy(),
+      };
+    };
+  }
+  if (library === "cm-chessboard") {
+    // cm-chessboard ships plain ES modules without TypeScript declarations.
+    // @ts-expect-error no upstream declaration
+    const { Chessboard } = await import("cm-chessboard/src/Chessboard.js");
+    await import("cm-chessboard/assets/chessboard.css");
+    const { default: sprite } = await import("cm-chessboard/assets/pieces/standard.svg?url");
+    return () => {
+      const board = new Chessboard(host, {
+        position: START,
+        style: { animationDuration: 0, pieces: { file: new URL(sprite, location.href).href } },
+      });
+      return {
+        update: async (fen) => {
+          await board.setPosition(fen, false);
+        },
+        placement: () => placement(board.getPosition()),
+        destroy: () => board.destroy(),
+      };
+    };
+  }
+  if (library === "chessground") {
+    const { Chessground } = await import("chessground");
+    await import("chessground/assets/chessground.base.css");
+    await import("chessground/assets/chessground.brown.css");
+    await import("chessground/assets/chessground.cburnett.css");
+    return () => {
+      const board = Chessground(host, {
+        fen: START,
+        viewOnly: true,
+        animation: { enabled: false },
+      });
+      return {
+        update: (fen) => board.set({ fen }),
+        placement: () => placement(board.getFen()),
+        destroy: () => board.destroy(),
+      };
+    };
+  }
+  const { createRoot } = await import("react-dom/client");
+  const { flushSync } = await import("react-dom");
+  const reactAdapter = (
+    render: (fen: string) => ReactNode,
+    read: () => string,
+    dispose?: () => void,
+  ): Adapter => {
+    const root = createRoot(host);
+    const update = (fen: string) => flushSync(() => root.render(render(fen)));
+    update(START);
+    return {
+      update,
+      placement: read,
+      destroy: () => {
+        root.unmount();
+        dispose?.();
+      },
+    };
+  };
+  if (library === "gigaboard") {
+    const { Chessboard } = await import("gigaboard");
+    const { createBoardModel, createGigachessAdapter } = await import("gigaboard/core");
+    return () => {
+      const model = createBoardModel(createGigachessAdapter(START));
+      return reactAdapter(
+        (fen) => (
+          <Chessboard
+            game={model}
+            positionFen={fen}
+            animation={{ durationMs: 0 }}
+            sound={false}
+            viewOnly
+          />
+        ),
+        () => placement(model.engine.fen()),
+        () => model.dispose(),
+      );
+    };
+  }
+  if (library === "ultrachess") {
+    const { Chessboard } = await import("@ultrachess/react");
+    const { createBoardModel, createUltrachessAdapter } = await import("@ultrachess/core");
+    return async () => {
+      const model = createBoardModel(await createUltrachessAdapter(START));
+      return reactAdapter(
+        (fen) => (
+          <Chessboard game={model} positionFen={fen} animation={{ durationMs: 0 }} sound={false} />
+        ),
+        () => placement(model.engine.fen()),
+        () => model.dispose(),
+      );
+    };
+  }
+  if (library === "react-chessboard") {
+    const { Chessboard } = await import("react-chessboard");
+    return () =>
+      reactAdapter(
+        (fen) => (
+          <Chessboard options={{ position: fen, showAnimations: false, allowDragging: false }} />
+        ),
+        () => renderedPlacement(host, "[data-piece]", "data-piece"),
+      );
+  }
+  if (library === "chessiro") {
+    const { ChessiroCanvas } = await import("chessiro-canvas");
+    return () =>
+      reactAdapter(
+        (fen) => <ChessiroCanvas position={fen} showAnimations={false} animationDurationMs={0} />,
+        () => renderedPlacement(host, "img[alt]", "alt"),
+      );
+  }
+  throw new Error(`Unknown controlled benchmark library: ${library}`);
+}
+
+async function main(): Promise<void> {
+  const host = document.getElementById("board")!;
+  const library = new URLSearchParams(location.search).get("library") as ControlledLibrary;
+  const mount = await prepare(library, host);
+  const start = performance.now();
+  const adapter = await mount();
+  await new Promise<void>((resolve) =>
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+  );
+  window.__controlledBench__ = { ...adapter, mountMs: performance.now() - start };
+}
+
+void main().catch((error: unknown) => {
+  window.__controlledError__ = String(error);
+});

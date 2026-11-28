@@ -259,6 +259,13 @@ export function createBoardModel(
     return cell === BOARD_CELL_WK || cell === BOARD_CELL_BK;
   };
 
+  // Only potential castling inputs need a board read to distinguish a
+  // king from a rook/queen on its starting square.
+  const resolveMoveTarget = (from: SquareIndex, to: SquareIndex): SquareIndex => {
+    const candidate = normalizeCastlingTarget(from, to, true);
+    return candidate !== to && isKingOn(from) ? candidate : to;
+  };
+
   const computeLegalTargets = (fromBoard: Uint8Array): ReadonlySet<SquareIndex> => {
     if (selected === null) return EMPTY_SET;
     const pieceOnSquare = fromBoard[selected];
@@ -361,7 +368,7 @@ export function createBoardModel(
     to: SquareIndex,
     promotion?: PieceType,
   ): PackedMove | null => {
-    const resolvedTo = normalizeCastlingTarget(from, to, isKingOn(from));
+    const resolvedTo = resolveMoveTarget(from, to);
     let m = engine.makeMove(from, resolvedTo, promotion);
     if (m === null && resolvedTo !== to) {
       m = engine.makeMove(from, to, promotion);
@@ -538,7 +545,7 @@ export function createBoardModel(
   };
 
   const isLegal = (from: SquareIndex, to: SquareIndex, promotion?: PieceType): boolean => {
-    const resolvedTo = normalizeCastlingTarget(from, to, isKingOn(from));
+    const resolvedTo = resolveMoveTarget(from, to);
     const hash = engine.hash();
     const cached = legalMoveIndex.get(hash, from);
     if (cached !== undefined && promotion === undefined) {
@@ -577,16 +584,17 @@ export function createBoardModel(
     }
     if (tos.length === 0) return EMPTY_SET;
     const set = new Set<SquareIndex>();
+    const castleOrigin = (from === 4 || from === 60) && isKingOn(from);
     for (let i = 0; i < tos.length; i++) {
       const t = tos[i];
       if (t !== undefined) {
         set.add(t as SquareIndex);
         // Dual-input castling: add standard 2-square landing destination
         // when the canonical King-captures-Rook move is legal.
-        if (from === 4) {
+        if (castleOrigin && from === 4) {
           if (t === 7) set.add(6 as SquareIndex);
           else if (t === 0) set.add(2 as SquareIndex);
-        } else if (from === 60) {
+        } else if (castleOrigin && from === 60) {
           if (t === 63) set.add(62 as SquareIndex);
           else if (t === 56) set.add(58 as SquareIndex);
         }

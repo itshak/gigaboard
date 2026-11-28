@@ -475,6 +475,24 @@ describe("createBoardModel — castling remap applies to kings only", () => {
     }
   });
 
+  it("legalFrom does not manufacture castling targets for a rook answering check", () => {
+    const cases = [
+      { fen: "7k/8/8/8/8/8/K7/r3R3 w - - 0 1", from: 4, capture: 0, illegal: 2 },
+      { fen: "R3r3/k7/8/8/8/8/8/7K b - - 0 1", from: 60, capture: 56, illegal: 58 },
+    ];
+    for (const { fen, from, capture, illegal } of cases) {
+      const model = createBoardModel(createGigachessAdapter(fen));
+      try {
+        const targets = model.legalFrom(from as SquareIndex);
+        expect(targets.has(capture as SquareIndex)).toBe(true);
+        expect(targets.has(illegal as SquareIndex)).toBe(false);
+        expect(model.isLegal(from as SquareIndex, illegal as SquareIndex)).toBe(false);
+      } finally {
+        model.dispose();
+      }
+    }
+  });
+
   it("king e1->c1 still castles queenside", () => {
     const model = createBoardModel(createGigachessAdapter("r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1"));
     try {

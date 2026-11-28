@@ -1,0 +1,7 @@
+- [x] Inspect existing harness and identify invalid timing/input paths.
+- [x] Add position checks, trusted mouse workload and CDP work metrics for existing three boards.
+- [ ] Confirm all new tests pass in CI and audit historical workloads for no-op moves.
+- [x] Add independently pinned competitor adapters and controlled-position benchmarks.
+- [x] Configure GitHub Actions for Linux, Windows and macOS; all future benchmark runs use CI, not aiserver.
+- [ ] Add animation, idle, lifecycle, resize, and multi-board update comparisons; report distributions and metadata.
+- [ ] Profile losses, test optimizations, and verify performance and accessibility before merging.

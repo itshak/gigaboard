@@ -16,55 +16,137 @@ concurrency:
 
 jobs:
   bench:
-    name: Benchmarks
-    runs-on: ubuntu-latest
+    name: Core and render benchmarks (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022, macos-15]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: "1.3.10"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
       - name: Install
         run: bun install --frozen-lockfile
       - name: Build
-        run: bun run turbo build
+        run: bun run --cwd packages/react build
       - name: Bench
-        run: bun run turbo bench
+        working-directory: apps/benchmarks
+        run: bun run bench
+      - name: Model microbenchmarks
+        working-directory: apps/benchmarks
+        run: node scripts/bench-model.mjs
+      - name: Check out PR base for paired model comparison
+        if: github.event_name == 'pull_request'
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: _baseline
+      - name: Build baseline and run identical model benchmark
+        if: github.event_name == 'pull_request'
+        shell: bash
+        run: |
+          cp apps/benchmarks/scripts/bench-model.mjs _baseline/apps/benchmarks/scripts/
+          cd _baseline
+          bun install --frozen-lockfile
+          bun run --cwd packages/react build
+          cd apps/benchmarks
+          node scripts/bench-model.mjs
+          cp bench-results/model.json ../../../apps/benchmarks/bench-results/model-baseline.json
       - name: Upload bench results
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: bench-results
+          name: bench-results-${{ matrix.os }}
           path: apps/benchmarks/bench-results/
           retention-days: 90
 
   browser:
-    name: Playwright browser benchmarks
-    # Playwright 1.59.1 cannot install Chromium dependencies on Ubuntu 26.04.
-    runs-on: ubuntu-24.04
+    name: Existing Chromium benchmarks (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022, macos-15]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: "1.3.10"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
       - name: Install
         run: bun install --frozen-lockfile
       - name: Build workspace
-        run: bun run turbo build
+        run: bun run --cwd packages/react build
       - name: Install locked Chromium browser
         working-directory: apps/benchmarks
-        run: bun x playwright install --with-deps chromium
+        run: bun x playwright install chromium
+      - name: Install Linux browser system dependencies
+        if: runner.os == 'Linux'
+        working-directory: apps/benchmarks
+        run: bun x playwright install-deps chromium
       - name: Run head-to-head browser suite
         working-directory: apps/benchmarks
-        run: bun run bench:playwright
+        run: bun run bench:playwright --grep-invert "controlled positions|verified moves"
       - name: Upload browser benchmark JSON and traces
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: browser-bench-results
+          name: browser-bench-results-${{ matrix.os }}
           path: |
             apps/benchmarks/bench-results/
             apps/benchmarks/test-results/
           if-no-files-found: warn
           retention-days: 30
+
+
+  competitive:
+    name: Verified competitive benchmarks (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.3.10"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: bun install --frozen-lockfile
+      - run: bun run --cwd packages/react build
+      - name: Install locked Chromium
+        working-directory: apps/benchmarks
+        run: bun x playwright install chromium
+      - name: Install Linux browser system dependencies
+        if: runner.os == 'Linux'
+        working-directory: apps/benchmarks
+        run: bun x playwright install-deps chromium
+      - name: Run verified browser suite
+        working-directory: apps/benchmarks
+        run: bun run bench:playwright bench/playwright/controlled-positions.spec.ts bench/playwright/verified-moves.spec.ts
+      - name: Summarize competitive results
+        if: always()
+        working-directory: apps/benchmarks
+        run: node scripts/summarize-competitive.mjs
+      - name: Upload raw benchmark distributions
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: competitive-bench-results-${{ matrix.os }}
+          path: |
+            apps/benchmarks/bench-results/
+            apps/benchmarks/test-results/
+          if-no-files-found: warn
+          retention-days: 90
