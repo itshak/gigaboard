@@ -32,18 +32,12 @@
 
 import { type ReactNode, type RefObject, useLayoutEffect, useRef } from "react";
 import type { AnimDescriptor, BoardModel, SquareIndex } from "../core/index.js";
+import { algebraicOf } from "../lib/geometry.js";
 import type { AnimationOptions, Orientation } from "../types.js";
 import { useBoardSlice } from "./use-board-subscription.js";
 
 const DEFAULT_DURATION_MS = 60;
 const DEFAULT_EASING = "cubic-bezier(0.22, 0.61, 0.36, 1)";
-
-/** Algebraic name `"e2"` from a square index. */
-function algebraicOf(index: SquareIndex): string {
-  const file = index & 7;
-  const rank = index >> 3;
-  return `${String.fromCharCode(0x61 + file)}${rank + 1}`;
-}
 
 /**
  * Compute the pixel delta from `to` back to `from` in board coordinates.
@@ -71,7 +65,7 @@ function deltaFromTo(
 }
 
 /** Cancel any running WAAPI animation on `element`. */
-function cancelAnimations(element: Element): void {
+export function cancelAnimations(element: Element): void {
   // `getAnimations` is standard but may be absent in reduced test envs.
   if (typeof element.getAnimations !== "function") return;
   for (const anim of element.getAnimations()) anim.cancel();
@@ -81,7 +75,7 @@ function cancelAnimations(element: Element): void {
  * Read `prefers-reduced-motion: reduce`. Returns `false` in non-browser
  * environments (e.g. during SSR).
  */
-function prefersReducedMotion(): boolean {
+export function prefersReducedMotion(): boolean {
   if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
     return false;
   }

@@ -2,14 +2,18 @@
 
 import { memo, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import type { BoardModel, SquareIndex } from "../core/index.js";
-import { CSS_VARS } from "../default-theme.js";
-import { type PieceUrlTable, pieceLabel } from "../pieces/create-image-piece-set.js";
+import {
+  PIECE_IMG_STYLE,
+  type PieceUrlTable,
+  pieceLabel,
+} from "../pieces/create-image-piece-set.js";
 import type { Orientation, PieceRenderer } from "../types.js";
 import {
   algebraicOf,
   CONTAINER_STYLE,
   gridCoord,
   PieceLayer,
+  pieceFilter,
   SLOT_BASE_STYLE,
 } from "./piece-layer.js";
 
@@ -50,7 +54,7 @@ function ImageNodes({ model, orientation, urls }: Props) {
     const allocate = (cell: number): Slot => {
       const node = root.ownerDocument.createElement("div");
       Object.assign(node.style, SLOT_BASE_STYLE);
-      node.style.filter = `var(${cell <= 6 ? CSS_VARS.PIECE_FILTER_WHITE : CSS_VARS.PIECE_FILTER_BLACK}, none)`;
+      node.style.filter = pieceFilter(cell);
       node.dataset["pieceCell"] = String(cell);
       const src = (urls as Record<number, string | undefined>)[cell];
       if (src !== undefined) {
@@ -58,13 +62,7 @@ function ImageNodes({ model, orientation, urls }: Props) {
         img.src = src;
         img.alt = pieceLabel(cell);
         img.draggable = false;
-        Object.assign(img.style, {
-          display: "block",
-          width: "100%",
-          height: "100%",
-          pointerEvents: "none",
-          userSelect: "none",
-        });
+        Object.assign(img.style, PIECE_IMG_STYLE);
         node.appendChild(img);
       }
       return { cell, node };
@@ -77,23 +75,22 @@ function ImageNodes({ model, orientation, urls }: Props) {
       // First reserve unchanged pieces, then match removed nodes by role.
       // Matching need not identify the physical piece: images of one cell
       // code are interchangeable and no animation or drag state is active.
-      const spare: Array<Slot[] | undefined> = [];
+      const spare: Slot[] = [];
       const missing: number[] = [];
       for (let i = 0; i < 64; i++) {
         const cell = board[i] ?? 0;
         const old = slots[i];
         if (old?.cell === cell) continue;
         if (old !== undefined) {
-          const bucket = spare[old.cell] ?? [];
-          bucket.push(old);
-          spare[old.cell] = bucket;
+          spare.push(old);
           slots[i] = undefined;
         }
         if (cell !== 0) missing.push(i);
       }
       for (const i of missing) {
         const cell = board[i]!;
-        const slot = spare[cell]?.pop() ?? allocate(cell);
+        const found = spare.findIndex((slot) => slot.cell === cell);
+        const slot = found === -1 ? allocate(cell) : spare.splice(found, 1)[0]!;
         const index = i as SquareIndex;
         const { col, row } = gridCoord(index, orientation);
         slot.node.dataset["pieceSquare"] = algebraicOf(index);
@@ -102,9 +99,7 @@ function ImageNodes({ model, orientation, urls }: Props) {
         slots[i] = slot;
         if (slot.node.parentNode !== root) root.appendChild(slot.node);
       }
-      for (const bucket of spare) {
-        if (bucket !== undefined) for (const slot of bucket) slot.node.remove();
-      }
+      for (const slot of spare) slot.node.remove();
     };
     const unsubscribe = model.subscribe(sync);
     sync();

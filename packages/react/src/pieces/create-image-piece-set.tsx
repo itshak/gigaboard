@@ -76,7 +76,7 @@ export function pieceLabel(cell: number): string {
  * shallow-equality checks short-circuit and we don't allocate a fresh
  * object on every render.
  */
-const PIECE_IMG_STYLE = Object.freeze({
+export const PIECE_IMG_STYLE = Object.freeze({
   display: "block",
   width: "100%",
   height: "100%",
@@ -89,7 +89,7 @@ const IMAGE_SET = Symbol.for("gigaboard.internal.image-piece-set.v1");
 
 export function imagePieceUrls(renderer: unknown): PieceUrlTable | undefined {
   if (typeof renderer !== "function") return undefined;
-  return Object.getOwnPropertyDescriptor(renderer, IMAGE_SET)?.value as PieceUrlTable | undefined;
+  return (renderer as { [IMAGE_SET]?: PieceUrlTable })[IMAGE_SET];
 }
 
 /**

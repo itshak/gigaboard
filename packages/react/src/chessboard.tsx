@@ -45,7 +45,11 @@ import {
 } from "./core/index.js";
 import { defaultArrowColors, defaultTheme } from "./default-theme.js";
 import { parseFenPlacement } from "./fen.js";
-import { AnimationRunner } from "./hooks/use-animation.js";
+import {
+  AnimationRunner,
+  cancelAnimations as cancelElementAnimations,
+  prefersReducedMotion,
+} from "./hooks/use-animation.js";
 import { useArrowGesture } from "./hooks/use-arrow-gesture.js";
 import { useClickToMove } from "./hooks/use-click-to-move.js";
 import { useCursorController } from "./hooks/use-cursor-controller.js";
@@ -123,18 +127,6 @@ interface ParsedTransitionMove {
 
 interface FeedbackDescriptor {
   readonly kind: string;
-}
-
-function prefersReducedMotion(): boolean {
-  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
-    return false;
-  }
-  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-}
-
-function cancelElementAnimations(element: HTMLElement): void {
-  if (typeof element.getAnimations !== "function") return;
-  for (const anim of element.getAnimations()) anim.cancel();
 }
 
 function queryPieceAt(container: HTMLElement, square: string): HTMLElement | null {

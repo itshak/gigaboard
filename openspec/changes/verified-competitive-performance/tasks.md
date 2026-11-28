@@ -15,7 +15,9 @@
 - [x] Implement one board subscription with memoized rank/square rendering, preserving custom piece DOM and ARIA behavior.
 - [x] Rank batching rejected and reverted: 46193150513 paired jobs passed but eight-board task time rose 6–17%, macOS controlled time rose 38%.
 - [x] Implement isolated read-only, animation-disabled image-node reuse; retain React renderer for interactive and custom pieces, SSR/hydration.
-- [ ] Validate image reuse versus 1093a98 on identical CI runners.
+- [x] Image reuse paired benchmarks (46194765227): controlled 1.12–1.39x, throttled 1.31–2.10x; eight-board throttled 1.23–4.15x, normal Windows regressed. All 42 test files pass on both runtimes; main bundle exceeds 28 KB by 377 B.
+- [x] Consolidate duplicate FEN piece mapping, slot markup, geometry, image styles, filters and animation helpers without changing the size budget.
+- [ ] Validate bundle and remeasure image reuse after consolidation.
 - [x] Add independently pinned competitor adapters and controlled-position benchmarks.
 - [x] Configure GitHub Actions for Linux, Windows and macOS; all future benchmark runs use CI, not aiserver.
 - [x] Add seven-library warm mount, idle, resize, and destroy workloads with raw cleanup node counts.

@@ -21,8 +21,8 @@
 
 import { forwardRef, useImperativeHandle, useLayoutEffect, useMemo, useRef } from "react";
 import type { BoardCell } from "../core/index.js";
-import { CSS_VARS } from "../default-theme.js";
 import type { PieceRenderer } from "../types.js";
+import { pieceFilter } from "./piece-layer.js";
 
 /**
  * Frozen style object for the wrapper. Always mounted, always visible
@@ -134,7 +134,7 @@ export const DragLayer = forwardRef<DragLayerHandle, DragLayerProps>(function Dr
           data-drag-cell={cell}
           style={{
             ...SLOT_STYLE,
-            filter: `var(${cell <= 6 ? CSS_VARS.PIECE_FILTER_WHITE : CSS_VARS.PIECE_FILTER_BLACK}, none)`,
+            filter: pieceFilter(cell),
           }}
         >
           {child}
