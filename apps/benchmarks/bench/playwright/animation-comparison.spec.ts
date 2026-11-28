@@ -29,17 +29,20 @@ for (const library of libraries) {
           const board = window.__controlledBench__!;
           await board.update(fen);
           let correct = 0;
+          let observed = "";
           const start = performance.now();
           while (performance.now() - start < 5000) {
             await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
             try {
-              correct = board.placement() === fen.split(" ")[0] ? correct + 1 : 0;
-            } catch {
+              observed = board.placement();
+              correct = observed === fen.split(" ")[0] ? correct + 1 : 0;
+            } catch (error) {
+              observed = String(error);
               correct = 0;
             }
             if (correct >= 2 && performance.now() - start >= 120) return;
           }
-          throw new Error(`Animated reset did not settle: ${fen}`);
+          throw new Error(`Animated reset did not settle: ${fen}; last observation: ${observed}`);
         }, initial);
         for (const item of positions) {
           const before = await client.send("Performance.getMetrics");
@@ -49,13 +52,16 @@ for (const library of libraries) {
             let frames = 0;
             let unsettled = 0;
             let correct = 0;
+            let observed = "";
             await board.update(fen, uci);
             while (performance.now() - start < 5000) {
               await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
               frames++;
               try {
-                correct = board.placement() === fen.split(" ")[0] ? correct + 1 : 0;
-              } catch {
+                observed = board.placement();
+                correct = observed === fen.split(" ")[0] ? correct + 1 : 0;
+              } catch (error) {
+                observed = String(error);
                 correct = 0;
               }
               if (!correct) unsettled++;
@@ -65,7 +71,9 @@ for (const library of libraries) {
                 return { elapsedMs: performance.now() - start, frames, unsettled };
               }
             }
-            throw new Error(`Animated position never settled: ${uci} ${fen}`);
+            throw new Error(
+              `Animated position never settled: ${uci} ${fen}; last observation: ${observed}`,
+            );
           }, item);
           const after = await client.send("Performance.getMetrics");
           const task = (metrics: typeof before.metrics) =>

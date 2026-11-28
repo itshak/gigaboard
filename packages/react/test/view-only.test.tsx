@@ -8,10 +8,10 @@
  * order by asserting no square holds `tabindex=0`.
  */
 
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Chessboard } from "../src/chessboard.js";
-import type { BoardModel, SquareIndex } from "../src/core/index.js";
+import type { BoardModel } from "../src/core/index.js";
 import {
   installBoardGeometry,
   makeBoardModel,
@@ -55,44 +55,6 @@ describe("viewOnly", () => {
     expect(container().querySelectorAll("[data-drag-cell]")).toHaveLength(12);
     rerender(<Chessboard game={model} allowDrag={false} />);
     expect(container().querySelector('[data-layer="drag"]')).toBeNull();
-  });
-
-  it("repaints programmatic highlights when switching lightweight and full grids", () => {
-    const { rerender } = render(<Chessboard game={model} viewOnly />);
-    act(() => {
-      model.tryMove(12 as SquareIndex, 28 as SquareIndex);
-      model.selectSquare(52 as SquareIndex);
-    });
-    const verify = () => {
-      expect(screen.getByRole("gridcell", { name: "e4" }).getAttribute("data-gb-last-move")).toBe(
-        "to",
-      );
-      expect(screen.getByRole("gridcell", { name: "e7" }).getAttribute("data-gb-selection")).toBe(
-        "selected",
-      );
-      expect(screen.getByRole("gridcell", { name: "e5" }).getAttribute("data-gb-selection")).toBe(
-        "legal-quiet",
-      );
-    };
-    verify();
-    rerender(<Chessboard game={model} />);
-    verify();
-    rerender(<Chessboard game={model} viewOnly />);
-    verify();
-    rerender(<Chessboard game={model} viewOnly orientation="black" />);
-    verify();
-  });
-
-  it("keeps the customizable grid when piece-aware labels are requested", () => {
-    const label = (square: SquareIndex, cell: number) => `${square}:${cell}`;
-    const { rerender } = render(<Chessboard game={model} viewOnly getSquareAriaLabel={label} />);
-    expect(screen.getByRole("gridcell", { name: "12:1" })).toBeTruthy();
-    act(() => model.tryMove(12 as SquareIndex, 28 as SquareIndex));
-    expect(screen.getByRole("gridcell", { name: "28:1" })).toBeTruthy();
-    rerender(<Chessboard game={model} viewOnly />);
-    expect(screen.getByRole("gridcell", { name: "e4" }).getAttribute("data-gb-last-move")).toBe(
-      "to",
-    );
   });
 
   it("ignores drag attempts", () => {

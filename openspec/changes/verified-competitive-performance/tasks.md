@@ -39,3 +39,9 @@
 - [ ] Confirm corrected fixtures in CI.
 - [x] PR #14 size overage 101 B; consolidate grid order, square parsing, piece lookup and color conversion without changing public size budget.
 - [ ] Validate recovered bundle size.
+
+- [x] Reject lightweight read-only grid after two paired runs (46198639932, 46199990757): mount gains on Linux/Windows, macOS and grid regressions; restore standard square renderer.
+- [x] Sound fixture fix validated (46199990760), including 10 repeated rejected drags; 474 Bun tests passed; remaining size excess 30 B before grid rollback.
+- [x] RCB geometry validation now uses actual cell containment and identity transform instead of assuming an intrinsically centered SVG; capture last observed failure diagnostics.
+- [x] Experiment with absolute-sized persistent image nodes moved by a single percentage transform instead of two CSS grid placement writes. Animation-enabled/custom rendering stays unchanged.
+- [ ] Compare absolute positioning against b04a64e and verify final DOM/resize, accessibility, sound and bundle size.

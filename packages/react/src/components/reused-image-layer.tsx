@@ -8,14 +8,7 @@ import {
   pieceLabel,
 } from "../pieces/create-image-piece-set.js";
 import type { Orientation, PieceRenderer } from "../types.js";
-import {
-  algebraicOf,
-  CONTAINER_STYLE,
-  gridCoord,
-  PieceLayer,
-  pieceFilter,
-  SLOT_BASE_STYLE,
-} from "./piece-layer.js";
+import { algebraicOf, gridCoord, PieceLayer, pieceFilter, SLOT_BASE_STYLE } from "./piece-layer.js";
 
 interface Props {
   readonly model: BoardModel;
@@ -53,7 +46,13 @@ function ImageNodes({ model, orientation, urls }: Props) {
 
     const allocate = (cell: number): Slot => {
       const node = root.ownerDocument.createElement("div");
-      Object.assign(node.style, SLOT_BASE_STYLE);
+      Object.assign(node.style, SLOT_BASE_STYLE, {
+        position: "absolute",
+        top: "0",
+        left: "0",
+        width: "12.5%",
+        height: "12.5%",
+      });
       node.style.filter = pieceFilter(cell);
       node.dataset["pieceCell"] = String(cell);
       const src = (urls as Record<number, string | undefined>)[cell];
@@ -97,8 +96,7 @@ function ImageNodes({ model, orientation, urls }: Props) {
         // be fully visible even during an external position update.
         if (slot.node.style.opacity) slot.node.style.opacity = "";
         slot.node.dataset["pieceSquare"] = algebraicOf(index);
-        slot.node.style.gridColumnStart = String(col);
-        slot.node.style.gridRowStart = String(row);
+        slot.node.style.transform = `translate(${(col - 1) * 100}%, ${(row - 1) * 100}%)`;
         slots[i] = slot;
         if (slot.node.parentNode !== root) root.appendChild(slot.node);
       }
@@ -111,5 +109,11 @@ function ImageNodes({ model, orientation, urls }: Props) {
       root.replaceChildren();
     };
   }, [model, orientation, urls]);
-  return <div ref={rootRef} aria-hidden="true" style={CONTAINER_STYLE} />;
+  return (
+    <div
+      ref={rootRef}
+      aria-hidden="true"
+      style={{ position: "absolute", inset: 0, pointerEvents: "none" }}
+    />
+  );
 }

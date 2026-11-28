@@ -114,9 +114,9 @@ describe("render budget", () => {
     rerender(
       <Chessboard game={model} viewOnly animation={{ durationMs: 0 }} orientation="black" />,
     );
-    expect(
-      container.querySelector<HTMLElement>('[data-piece-square="e2"]')?.style.gridRowStart,
-    ).toBe("2");
+    expect(container.querySelector<HTMLElement>('[data-piece-square="e2"]')?.style.transform).toBe(
+      "translate(300%, 100%)",
+    );
     rerender(<Chessboard game={model} />);
     expect(container.querySelectorAll("[data-piece-square]")).toHaveLength(32);
     act(() => {

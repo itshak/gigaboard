@@ -39,6 +39,9 @@ function renderedPlacement(
   cellCodes = false,
   settled = false,
 ): string {
+  // RCB wraps the SVG in a draggable div with intrinsic dimensions;
+  // its piece center need not equal the cell center even when stationary.
+  const rcb = pieceAttr === "data-piece";
   const rect = host.getBoundingClientRect();
   const cells = Array<string>(64).fill("");
   for (const el of host.querySelectorAll<HTMLElement>(selector)) {
@@ -60,8 +63,23 @@ function renderedPlacement(
     const file = Math.floor(((bounds.x + bounds.width / 2 - rect.x) / rect.width) * 8);
     const row = Math.floor(((bounds.y + bounds.height / 2 - rect.y) / rect.height) * 8);
     if (file < 0 || file > 7 || row < 0 || row > 7) throw new Error("Piece outside board");
+    if (settled && rcb) {
+      // A non-identity animation transform means the source piece has
+      // not yet been committed to its destination cell. Validate the
+      // actual piece bounds against that cell rather than assuming a
+      // particular SVG aspect ratio or intrinsic height.
+      const transform = getComputedStyle(el).transform;
+      if (transform !== "none" && !new DOMMatrixReadOnly(transform).isIdentity)
+        throw new Error(`RCB piece still transformed: ${transform}`);
+      const square = el.closest<HTMLElement>("[data-square]");
+      if (!square) throw new Error("RCB piece has no square");
+      const label = square.dataset["square"];
+      if (label !== String.fromCharCode(97 + file) + (8 - row))
+        throw new Error(`RCB piece geometry disagrees with square: ${label}`);
+    }
     if (
       settled &&
+      !rcb &&
       (Math.abs(bounds.x + bounds.width / 2 - rect.x - ((file + 0.5) * rect.width) / 8) > 1 ||
         Math.abs(bounds.y + bounds.height / 2 - rect.y - ((row + 0.5) * rect.height) / 8) > 1)
     )
