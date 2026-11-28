@@ -151,11 +151,11 @@ jobs:
           if-no-files-found: warn
           retention-days: 90
 
-  # Temporary paired experiment: compare native packed execution against
+  # Temporary paired experiment: compare rank-batched piece rendering against
   # the preceding verified branch on the same runner.
   render-ab:
     if: github.event_name == 'pull_request' && github.head_ref == 'perf/native-packed-execution'
-    name: Native packed execution paired experiment (${{ matrix.os }})
+    name: Rank-batched rendering paired experiment (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
@@ -166,7 +166,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
         with:
-          ref: 914bbac5017e01bffc072d0db2df9841941e65b1
+          ref: 1093a98fef00cfe36640c2f8ab5c3a4fcec1f287
           path: _previous
       - uses: oven-sh/setup-bun@v2
         with:

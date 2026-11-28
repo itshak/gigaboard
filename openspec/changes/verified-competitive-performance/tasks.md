@@ -11,11 +11,14 @@
 - [x] Implement lazy arrow backing stores, stable resize observers, and omit disabled drag ghosts.
 - [x] Compare lazy overlays to 686aa9c on identical runners (46187980133 paired jobs all green: warm mount 1.32–1.83x, resize 1.59–2.38x, eight-board update 1.18–1.86x); production correctness passed.
 - [x] Implement experimental native Board move execution, undo and null moves; add differential parity tests.
-- [ ] Validate native execution and compare to 914bbac on identical CI runners.
+- [x] Native execution validated (46189655604, all 12 benchmarks and correctness workflows green); move+undo 2.53–4.87x, FEN sync 1.40–2.27x.
+- [x] Implement one board subscription with memoized rank/square rendering, preserving custom piece DOM and ARIA behavior.
+- [ ] Compare rank batching against 1093a98 on identical CI runners.
 - [x] Add independently pinned competitor adapters and controlled-position benchmarks.
 - [x] Configure GitHub Actions for Linux, Windows and macOS; all future benchmark runs use CI, not aiserver.
 - [x] Add seven-library warm mount, idle, resize, and destroy workloads with raw cleanup node counts.
 - [x] Lifecycle workloads passed on all three OS (46185706865); benchmark TypeScript fix applied.
 - [x] Add 8-board simultaneous controlled replay for all seven libraries.
-- [ ] Finish corrected grid workload validation (Linux green, other OS pending on PR #11); add animation comparison.
+- [x] Corrected grid workload validated on all three OS (46188817176).
+- [ ] Add animation comparison.
 - [ ] Profile losses, test optimizations, and verify performance and accessibility before merging.
