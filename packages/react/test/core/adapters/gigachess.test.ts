@@ -191,3 +191,104 @@ it("cached FEN is canonical and invalidated across all mutation paths", () => {
   expect(engine.fen()).toBe(start);
   engine.dispose();
 });
+
+describe("native execution parity with the GigaChess facade", () => {
+  const square = (s: string) => ((s.charCodeAt(1) - 49) * 8 + s.charCodeAt(0) - 97) as SquareIndex;
+  const starts = [
+    new Chess().fen(),
+    "r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1",
+    "r3k2r/8/8/8/8/8/8/R3K2R b KQkq - 0 1",
+    "4k3/P6P/8/3pP3/8/8/p6p/4K3 w - d6 0 1",
+    "k3r3/8/8/3pP3/8/8/8/4K3 w - d6 0 1",
+    "4k3/8/8/8/8/8/4R3/4K3 b - - 99 80",
+  ];
+  it("matches position, SAN, check, terminal state, hash and reverse replay", () => {
+    let seed = 12345;
+    for (const fen of starts) {
+      for (let game = 0; game < 8; game++) {
+        const reference = new Chess(fen);
+        const engine = createGigachessAdapter(fen);
+        const words: number[] = [];
+        const verify = () => {
+          expect(engine.fen()).toBe(reference.fen());
+          expect(engine.hash()).toEqual(reference.zobrist());
+          expect(engine.inCheck()).toBe(reference.inCheck());
+          expect(engine.isGameOver()).toBe(reference.isGameOver());
+        };
+        try {
+          verify();
+          for (let ply = 0; ply < 80; ply++) {
+            const moves = reference.moves({ verbose: true });
+            if (!moves.length || reference.isGameOver()) break;
+            seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+            const m = moves[seed % moves.length]!;
+            const promotion = m.promotion ? (" nbrq".indexOf(m.promotion) as PieceType) : undefined;
+            const from = square(m.from);
+            const to = square(m.to);
+            const expectedWord = m.flags.includes("k")
+              ? packMove(m.color === "w" ? 4 : 60, m.color === "w" ? 7 : 63)
+              : m.flags.includes("q")
+                ? packMove(m.color === "w" ? 4 : 60, m.color === "w" ? 0 : 56)
+                : packMove(from, to, promotion ?? 0);
+            expect(engine.san(expectedWord)).toBe(m.san);
+            const word = engine.makeMove(from, to, promotion);
+            expect(word).toBe(expectedWord);
+            expect(word).not.toBeNull();
+            words.push(word!);
+            expect(
+              reference.move({
+                from: m.from,
+                to: m.to,
+                ...(m.promotion ? { promotion: m.promotion } : {}),
+              }),
+            ).not.toBeNull();
+            verify();
+          }
+          while (words.length > 0) {
+            expect(engine.undo()).toBe(words.pop());
+            expect(reference.undo()).not.toBeNull();
+            verify();
+          }
+          expect(engine.undo()).toBeNull();
+        } finally {
+          engine.dispose();
+        }
+      }
+    }
+  });
+
+  it("preserves threefold repetition, undo, and history reset", () => {
+    const engine = createGigachessAdapter();
+    const cycle = [
+      ["g1", "f3"],
+      ["g8", "f6"],
+      ["f3", "g1"],
+      ["f6", "g8"],
+    ] as const;
+    for (let repeat = 0; repeat < 2; repeat++) {
+      for (const [from, to] of cycle)
+        expect(engine.makeMove(square(from), square(to))).not.toBeNull();
+      expect(engine.isGameOver()).toBe(repeat === 1);
+    }
+    expect(engine.undo()).not.toBeNull();
+    expect(engine.isGameOver()).toBe(false);
+    expect(engine.makeMove(square("f6"), square("g8"))).not.toBeNull();
+    expect(engine.isGameOver()).toBe(true);
+    engine.load(engine.fen());
+    expect(engine.isGameOver()).toBe(false);
+    expect(engine.undo()).toBeNull();
+    engine.dispose();
+  });
+
+  it("defaults to queen promotion and accepts every explicit promotion", () => {
+    const fen = "4k3/P7/8/8/8/8/8/4K3 w - - 0 1";
+    const engine = createGigachessAdapter(fen);
+    for (const promotion of [undefined, 1, 2, 3, 4] as const) {
+      const word = engine.makeMove(square("a7"), square("a8"), promotion);
+      expect(word).toBe(packMove(48, 56, promotion ?? 4));
+      expect(engine.undo()).toBe(word);
+      expect(engine.fen()).toBe(fen);
+    }
+    engine.dispose();
+  });
+});

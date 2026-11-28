@@ -9,11 +9,13 @@
 - [x] Implement FEN memoization, skip unused square subscriptions, and memoize stable overlay components.
 - [x] Evaluate rendering batch against 5c295fb (46185706865): repeated FEN reads 42–67x, controlled 4x throttle 1.06–1.10x, normal macOS mixed; all benchmarks and unit tests passed, benchmark TS index-signature fix in next commit.
 - [x] Implement lazy arrow backing stores, stable resize observers, and omit disabled drag ghosts.
-- [ ] Compare lazy overlays to 686aa9c on identical runners and validate correctness.
+- [x] Compare lazy overlays to 686aa9c on identical runners (46187980133 paired jobs all green: warm mount 1.32–1.83x, resize 1.59–2.38x, eight-board update 1.18–1.86x); production correctness passed.
+- [x] Implement experimental native Board move execution, undo and null moves; add differential parity tests.
+- [ ] Validate native execution and compare to 914bbac on identical CI runners.
 - [x] Add independently pinned competitor adapters and controlled-position benchmarks.
 - [x] Configure GitHub Actions for Linux, Windows and macOS; all future benchmark runs use CI, not aiserver.
 - [x] Add seven-library warm mount, idle, resize, and destroy workloads with raw cleanup node counts.
 - [x] Lifecycle workloads passed on all three OS (46185706865); benchmark TypeScript fix applied.
 - [x] Add 8-board simultaneous controlled replay for all seven libraries.
-- [ ] Validate grid workload and add animation comparison.
+- [ ] Finish corrected grid workload validation (Linux green, other OS pending on PR #11); add animation comparison.
 - [ ] Profile losses, test optimizations, and verify performance and accessibility before merging.
