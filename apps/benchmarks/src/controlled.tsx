@@ -10,7 +10,7 @@ export type ControlledLibrary =
   | "ultrachess";
 
 type Adapter = {
-  update(fen: string): void | Promise<void>;
+  update(fen: string, uci?: string): void | Promise<void>;
   placement(): string;
   destroy(): void;
 };
@@ -37,6 +37,7 @@ function renderedPlacement(
   selector: string,
   pieceAttr: string,
   cellCodes = false,
+  settled = false,
 ): string {
   const rect = host.getBoundingClientRect();
   const cells = Array<string>(64).fill("");
@@ -45,12 +46,26 @@ function renderedPlacement(
     const value =
       cellCodes && raw !== null
         ? ["", "wP", "wN", "wB", "wR", "wQ", "wK", "bP", "bN", "bB", "bR", "bQ", "bK"][Number(raw)]
-        : raw;
+        : pieceAttr === "class" && raw !== null
+          ? (raw.startsWith("white") ? "w" : "b") +
+            (
+              { pawn: "P", knight: "N", bishop: "B", rook: "R", queen: "Q", king: "K" } as Record<
+                string,
+                string
+              >
+            )[raw.split(" ")[1] ?? ""]
+          : raw;
     if (!value || !/^[wb][PNBRQK]$/.test(value)) continue;
     const bounds = el.getBoundingClientRect();
     const file = Math.floor(((bounds.x + bounds.width / 2 - rect.x) / rect.width) * 8);
     const row = Math.floor(((bounds.y + bounds.height / 2 - rect.y) / rect.height) * 8);
     if (file < 0 || file > 7 || row < 0 || row > 7) throw new Error("Piece outside board");
+    if (
+      settled &&
+      (Math.abs(bounds.x + bounds.width / 2 - rect.x - ((file + 0.5) * rect.width) / 8) > 1 ||
+        Math.abs(bounds.y + bounds.height / 2 - rect.y - ((row + 0.5) * rect.height) / 8) > 1)
+    )
+      throw new Error("Piece still moving");
     if (cells[row * 8 + file]) throw new Error("Duplicate rendered square");
     cells[row * 8 + file] = value[0] === "w" ? value[1]! : value[1]!.toLowerCase();
   }
@@ -73,6 +88,7 @@ async function prepare(
   library: ControlledLibrary,
   host: HTMLElement,
   boardIndex: number,
+  duration: number,
 ): Promise<() => Adapter | Promise<Adapter>> {
   if (library === "lightsquare") {
     const { lightsquare } = await import("@kibitzo/lightsquare");
@@ -116,11 +132,14 @@ async function prepare(
       const board = Chessground(host, {
         fen: START,
         viewOnly: true,
-        animation: { enabled: false },
+        animation: { enabled: duration > 0, duration },
       });
       return {
         update: (fen) => board.set({ fen }),
-        placement: () => placement(board.getFen()),
+        placement: () =>
+          duration > 0
+            ? renderedPlacement(host, "piece:not(.fading):not(.ghost)", "class", false, true)
+            : placement(board.getFen()),
         destroy: () => board.destroy(),
       };
     };
@@ -128,12 +147,12 @@ async function prepare(
   const { createRoot } = await import("react-dom/client");
   const { flushSync } = await import("react-dom");
   const reactAdapter = (
-    render: (fen: string) => ReactNode,
+    render: (fen: string, uci?: string) => ReactNode,
     read: () => string,
     dispose?: () => void,
   ): Adapter => {
     const root = createRoot(host);
-    const update = (fen: string) => flushSync(() => root.render(render(fen)));
+    const update = (fen: string, uci?: string) => flushSync(() => root.render(render(fen, uci)));
     update(START);
     return {
       update,
@@ -150,17 +169,24 @@ async function prepare(
     return () => {
       const model = createBoardModel(createGigachessAdapter(START));
       return reactAdapter(
-        (fen) => (
+        (fen, uci) => (
           <Chessboard
             game={model}
             positionFen={fen}
-            animation={{ durationMs: 0 }}
+            positionTransition={uci ? { uci, direction: "forward", key: fen } : null}
+            animation={{ durationMs: duration }}
             sound={false}
             viewOnly
           />
         ),
         () => {
-          const actual = renderedPlacement(host, "[data-piece-square]", "data-piece-cell", true);
+          const actual = renderedPlacement(
+            host,
+            "[data-piece-square]",
+            "data-piece-cell",
+            true,
+            duration > 0,
+          );
           const expected = placement(model.engine.fen());
           if (actual !== expected)
             throw new Error(`GigaBoard DOM disagrees with model: ${actual} vs ${expected}`);
@@ -193,12 +219,13 @@ async function prepare(
             options={{
               id: `competitive-board-${boardIndex}`,
               position: fen,
-              showAnimations: false,
+              showAnimations: duration > 0,
+              animationDurationInMs: duration,
               allowDragging: false,
             }}
           />
         ),
-        () => renderedPlacement(host, "[data-piece]", "data-piece"),
+        () => renderedPlacement(host, "[data-piece]", "data-piece", false, duration > 0),
       );
   }
   if (library === "chessiro") {
@@ -224,6 +251,7 @@ async function main(): Promise<void> {
   const params = new URLSearchParams(location.search);
   const library = params.get("library") as ControlledLibrary;
   const count = params.get("boards") === "8" ? 8 : 1;
+  const duration = params.get("animation") === "120" ? 120 : 0;
   const hosts = [host];
   if (count > 1) {
     host.style.cssText =
@@ -236,7 +264,9 @@ async function main(): Promise<void> {
       hosts.push(child);
     }
   }
-  const mounts = await Promise.all(hosts.map((element, index) => prepare(library, element, index)));
+  const mounts = await Promise.all(
+    hosts.map((element, index) => prepare(library, element, index, duration)),
+  );
   const mount = async (): Promise<Adapter> => {
     const adapters = await Promise.all(mounts.map((factory) => factory()));
     if (adapters.length === 1) return adapters[0]!;

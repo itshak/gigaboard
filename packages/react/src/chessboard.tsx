@@ -47,11 +47,14 @@ import { defaultArrowColors, defaultTheme } from "./default-theme.js";
 import { parseFenPlacement } from "./fen.js";
 import {
   AnimationRunner,
-  cancelAnimations as cancelElementAnimations,
+  animateGlide,
+  DEFAULT_DURATION_MS,
+  DEFAULT_EASING,
+  deltaFromTo,
   prefersReducedMotion,
 } from "./hooks/use-animation.js";
 import { useArrowGesture } from "./hooks/use-arrow-gesture.js";
-import { useClickToMove } from "./hooks/use-click-to-move.js";
+import { wouldPromote as movePromotesPawn, useClickToMove } from "./hooks/use-click-to-move.js";
 import { useCursorController } from "./hooks/use-cursor-controller.js";
 import { useDrag } from "./hooks/use-drag.js";
 import { useHoverSquare } from "./hooks/use-hover-square.js";
@@ -88,20 +91,9 @@ function colorOfCell(cell: number): 0 | 1 {
   return (cell > 6 ? 1 : 0) as 0 | 1;
 }
 
-/** Is `(from → to)` a pawn promotion given the current position? */
-function movePromotesPawn(fromCell: number, to: SquareIndex): boolean {
-  if (fromCell === 0) return false;
-  const pieceType = (fromCell - 1) % 6;
-  if (pieceType !== 0 /* Pawn */) return false;
-  const toRank = to >> 3;
-  return toRank === 0 || toRank === 7;
-}
-
 /** Flash duration — must outlive the WAAPI animation in IllegalFlashLayer. */
 const ILLEGAL_FLASH_HOLD_MS = 320;
 
-const DEFAULT_POSITION_SYNC_DURATION_MS = 60;
-const DEFAULT_POSITION_SYNC_EASING = "cubic-bezier(0.22, 0.61, 0.36, 1)";
 const UCI_TRANSITION_RE = /^([a-h][1-8])([a-h][1-8])([nbrq])?$/i;
 
 /**
@@ -137,28 +129,6 @@ function squareIndexOfName(square: string): SquareIndex {
   const file = square.charCodeAt(0) - 0x61;
   const rank = Number(square[1]) - 1;
   return ((rank << 3) | file) as SquareIndex;
-}
-
-function deltaFromSquareNames(
-  from: string,
-  to: string,
-  squareSize: number,
-  orientation: Orientation,
-): { dx: number; dy: number } {
-  const fromIndex = squareIndexOfName(from);
-  const toIndex = squareIndexOfName(to);
-  const fromFile = fromIndex & 7;
-  const fromRank = fromIndex >> 3;
-  const toFile = toIndex & 7;
-  const toRank = toIndex >> 3;
-  const fromCol = orientation === "white" ? fromFile : 7 - fromFile;
-  const fromRow = orientation === "white" ? 7 - fromRank : fromRank;
-  const toCol = orientation === "white" ? toFile : 7 - toFile;
-  const toRow = orientation === "white" ? 7 - toRank : toRank;
-  return {
-    dx: (fromCol - toCol) * squareSize,
-    dy: (fromRow - toRow) * squareSize,
-  };
 }
 
 function castleRookTransition(from: string, to: string): SquareTransition | null {
@@ -284,14 +254,15 @@ function schedulePositionAnimation(
     for (const item of transitions) {
       const piece = queryPieceAt(container, item.to);
       if (piece === null || typeof piece.animate !== "function") continue;
-      const { dx, dy } = deltaFromSquareNames(item.from, item.to, squareSize, orientation);
+      const { dx, dy } = deltaFromTo(
+        squareIndexOfName(item.from),
+        squareIndexOfName(item.to),
+        squareSize,
+        orientation,
+      );
       if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) continue;
 
-      cancelElementAnimations(piece);
-      piece.animate(
-        [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "translate(0, 0)" }],
-        { duration: options.durationMs, easing: options.easing, fill: "none" },
-      );
+      animateGlide(piece, dx, dy, options.durationMs, options.easing);
     }
   };
 
@@ -313,8 +284,8 @@ function syncPositionFen(
   animation: AnimationOptions | undefined,
   orientation: Orientation,
 ): boolean {
-  const durationMs = animation?.durationMs ?? DEFAULT_POSITION_SYNC_DURATION_MS;
-  const easing = animation?.easing ?? DEFAULT_POSITION_SYNC_EASING;
+  const durationMs = animation?.durationMs ?? DEFAULT_DURATION_MS;
+  const easing = animation?.easing ?? DEFAULT_EASING;
   const shouldAnimate =
     positionChanged &&
     transition !== null &&

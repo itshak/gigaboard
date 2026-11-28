@@ -107,6 +107,18 @@ describe("keyboard navigation", () => {
     expect(snap.board[28]).toBe(1); // white pawn on e4
   });
 
+  it("keyboard-only play preserves the reused piece and roving focus", () => {
+    renderBoard(model, { animation: { durationMs: 0 } });
+    const pawn = document.querySelector('[data-piece-square="e2"]');
+    sendKey("Enter");
+    sendKey("ArrowUp");
+    sendKey("ArrowUp");
+    sendKey("Enter");
+    expect(model.getSnapshot().historyPly).toBe(1);
+    expect(document.querySelector('[data-piece-square="e4"]')).toBe(pawn);
+    expect(focusedCell()?.getAttribute("data-square")).toBe("e4");
+  });
+
   it("orientation='black' flips the default focus landing", () => {
     renderBoard(model, { orientation: "black" });
     expect(focusedCell()?.getAttribute("data-square")).toBe("e7");

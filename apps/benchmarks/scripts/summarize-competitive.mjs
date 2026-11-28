@@ -16,9 +16,17 @@ function walk(suite) {
       for (const result of test.results ?? []) {
         if (result.status !== "passed") continue;
         for (const a of result.attachments ?? []) {
-          if (!a.name.match(/^(controlled|verified|lifecycle|grid)-.*\.json$/)) continue;
+          if (!a.name.match(/^(controlled|verified|lifecycle|grid|animation)-.*\.json$/)) continue;
           const data = JSON.parse(a.body ? Buffer.from(a.body, "base64").toString("utf8") : readFileSync(a.path, "utf8"));
-          if (a.name.startsWith("grid-")) {
+          if (a.name.startsWith("animation-")) {
+            for (const rate of [1, 4]) {
+              const samples = data.runs.filter(r => r.rate === rate).flatMap(r => r.samples);
+              for (const [field, scenario] of [["elapsedMs", "120ms animation verified settling"], ["taskMs", "120ms animation task incl. validation"]]) {
+                const values = samples.map(s => s[field]);
+                rows.push({ library: data.library, rate, scenario, count: values.length, p50: percentile(values, .5), p95: percentile(values, .95) });
+              }
+            }
+          } else if (a.name.startsWith("grid-")) {
             for (const run of data.runs) {
               rows.push({ library: data.library, rate: run.rate, scenario: "8-board grid task duration / update", count: run.samples.length, p50: percentile(run.samples, .5), p95: percentile(run.samples, .95) });
             }

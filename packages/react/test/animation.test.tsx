@@ -204,6 +204,35 @@ describe("useAnimation", () => {
     expect(onMove).not.toHaveBeenCalled();
   });
 
+  it("uses the same flipped-board displacement and duration for controlled and ordinary moves", async () => {
+    const start = model.engine.fen();
+    const next = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1";
+    const animation = { durationMs: 120, easing: "linear" };
+    const { rerender } = renderBoard(model, { orientation: "black", animation });
+    calls.length = 0;
+    act(() => {
+      model.tryMove(12 as SquareIndex, 28 as SquareIndex);
+    });
+    const ordinary = calls.find((c) => c.element.dataset["pieceSquare"] === "e4");
+    expect(ordinary).toBeDefined();
+    act(() => model.load(start));
+    calls.length = 0;
+    rerender(
+      <Chessboard
+        game={model}
+        orientation="black"
+        animation={animation}
+        positionFen={next}
+        positionTransition={{ uci: "e2e4", direction: "forward" }}
+      />,
+    );
+    await waitFor(() => {
+      const controlled = calls.find((c) => c.element.dataset["pieceSquare"] === "e4");
+      expect(controlled?.keyframes).toEqual(ordinary?.keyframes);
+      expect(controlled?.options).toEqual(ordinary?.options);
+    });
+  });
+
   it("animates controlled positionFen rewind transitions", async () => {
     const startingFen = model.engine.fen();
     const afterE4Fen = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1";

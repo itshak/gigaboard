@@ -17,7 +17,9 @@
 - [x] Implement isolated read-only, animation-disabled image-node reuse; retain React renderer for interactive and custom pieces, SSR/hydration.
 - [x] Image reuse paired benchmarks (46194765227): controlled 1.12–1.39x, throttled 1.31–2.10x; eight-board throttled 1.23–4.15x, normal Windows regressed. All 42 test files pass on both runtimes; main bundle exceeds 28 KB by 377 B.
 - [x] Consolidate duplicate FEN piece mapping, slot markup, geometry, image styles, filters and animation helpers without changing the size budget.
-- [ ] Validate bundle and remeasure image reuse after consolidation (PR #12).
+- [x] First consolidation recovered 336 B (46196219330); 41 B remains above the unchanged limit.
+- [x] Share controlled/ordinary animation geometry, defaults, WAAPI call and promotion detection.
+- [ ] Validate the additional bundle reduction in PR #13.
 - [x] Extend image-node reuse experimentally to interactive boards with animation explicitly disabled; preserve drag opacity, custom renderers and animated paths.
 - [ ] Validate interactive reuse against b2909b4; check existing mutation budget, verified drag DOM, sound and accessibility tests.
 - [x] Add independently pinned competitor adapters and controlled-position benchmarks.
@@ -26,5 +28,6 @@
 - [x] Lifecycle workloads passed on all three OS (46185706865); benchmark TypeScript fix applied.
 - [x] Add 8-board simultaneous controlled replay for all seven libraries.
 - [x] Corrected grid workload validated on all three OS (46188817176).
-- [ ] Add animation comparison.
+- [x] Implement 120 ms controlled animation comparison for GigaBoard, Chessground and react-chessboard with final DOM geometry and task/settling measures.
+- [ ] Validate animated comparison in CI and investigate remaining gaps.
 - [ ] Profile losses, test optimizations, and verify performance and accessibility before merging.

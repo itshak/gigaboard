@@ -36,15 +36,15 @@ import { algebraicOf } from "../lib/geometry.js";
 import type { AnimationOptions, Orientation } from "../types.js";
 import { useBoardSlice } from "./use-board-subscription.js";
 
-const DEFAULT_DURATION_MS = 60;
-const DEFAULT_EASING = "cubic-bezier(0.22, 0.61, 0.36, 1)";
+export const DEFAULT_DURATION_MS = 60;
+export const DEFAULT_EASING = "cubic-bezier(0.22, 0.61, 0.36, 1)";
 
 /**
  * Compute the pixel delta from `to` back to `from` in board coordinates.
  * In an orientation-flipped board, the sign of both axes flips together so
  * the helper just needs to know the square size and the two raw indices.
  */
-function deltaFromTo(
+export function deltaFromTo(
   from: SquareIndex,
   to: SquareIndex,
   squareSize: number,
@@ -87,7 +87,7 @@ export function prefersReducedMotion(): boolean {
  * destination. `element` is the destination `PieceSlot` wrapper — the same
  * one the `PieceLayer` renders.
  */
-function animateGlide(
+export function animateGlide(
   element: HTMLElement,
   dx: number,
   dy: number,
@@ -246,7 +246,7 @@ export function AnimationRunner({
       return;
     }
 
-    const effectiveDuration = prefersReducedMotion() ? 0 : duration;
+    const effectiveDuration = duration <= 0 || prefersReducedMotion() ? 0 : duration;
     if (effectiveDuration <= 0) return;
 
     runAnimations(descriptors, container, orientation, effectiveDuration, easing);
