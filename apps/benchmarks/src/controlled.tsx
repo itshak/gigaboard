@@ -191,8 +191,41 @@ async function prepare(
 
 async function main(): Promise<void> {
   const host = document.getElementById("board")!;
-  const library = new URLSearchParams(location.search).get("library") as ControlledLibrary;
-  const mount = await prepare(library, host);
+  const params = new URLSearchParams(location.search);
+  const library = params.get("library") as ControlledLibrary;
+  const count = params.get("boards") === "8" ? 8 : 1;
+  const hosts = [host];
+  if (count > 1) {
+    host.style.cssText =
+      "display:grid;grid-template-columns:repeat(4,200px);width:800px;height:400px";
+    hosts.length = 0;
+    for (let i = 0; i < count; i++) {
+      const child = document.createElement("div");
+      child.style.cssText = "width:200px;height:200px;position:relative";
+      host.appendChild(child);
+      hosts.push(child);
+    }
+  }
+  const mounts = await Promise.all(hosts.map((element) => prepare(library, element)));
+  const mount = async (): Promise<Adapter> => {
+    const adapters = await Promise.all(mounts.map((factory) => factory()));
+    if (adapters.length === 1) return adapters[0]!;
+    return {
+      update: async (fen) => {
+        await Promise.all(adapters.map((board) => board.update(fen)));
+      },
+      placement: () => {
+        const first = adapters[0]!.placement();
+        for (const board of adapters.slice(1)) {
+          if (board.placement() !== first) throw new Error("Grid boards disagree");
+        }
+        return first;
+      },
+      destroy: () => {
+        for (const board of adapters) board.destroy();
+      },
+    };
+  };
   const remount = async (): Promise<void> => {
     const start = performance.now();
     const adapter = await mount();

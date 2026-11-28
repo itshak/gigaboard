@@ -7,9 +7,13 @@
 - [x] Upgrade GigaChess to 0.6.0 with a locked dependency and add a same-runner 0.5 vs 0.6 engine-only experiment.
 - [x] Evaluate the paired engine experiment (46169739558, all 12 benchmark jobs and correctness checks green); retain 0.6.0. Legal generation 1.59–1.61x, FEN sync 1.35–1.68x, move+undo 1.18–1.29x; browser effects mixed. Replace temporary CI job with a rendering-batch comparison.
 - [x] Implement FEN memoization, skip unused square subscriptions, and memoize stable overlay components.
-- [ ] Validate rendering batch and compare against 5c295fb in same-runner CI.
+- [x] Evaluate rendering batch against 5c295fb (46185706865): repeated FEN reads 42–67x, controlled 4x throttle 1.06–1.10x, normal macOS mixed; all benchmarks and unit tests passed, benchmark TS index-signature fix in next commit.
+- [x] Implement lazy arrow backing stores, stable resize observers, and omit disabled drag ghosts.
+- [ ] Compare lazy overlays to 686aa9c on identical runners and validate correctness.
 - [x] Add independently pinned competitor adapters and controlled-position benchmarks.
 - [x] Configure GitHub Actions for Linux, Windows and macOS; all future benchmark runs use CI, not aiserver.
 - [x] Add seven-library warm mount, idle, resize, and destroy workloads with raw cleanup node counts.
-- [ ] Validate new lifecycle suite; add animation and multi-board update comparisons.
+- [x] Lifecycle workloads passed on all three OS (46185706865); benchmark TypeScript fix applied.
+- [x] Add 8-board simultaneous controlled replay for all seven libraries.
+- [ ] Validate grid workload and add animation comparison.
 - [ ] Profile losses, test optimizations, and verify performance and accessibility before merging.

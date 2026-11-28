@@ -16,9 +16,13 @@ function walk(suite) {
       for (const result of test.results ?? []) {
         if (result.status !== "passed") continue;
         for (const a of result.attachments ?? []) {
-          if (!a.name.match(/^(controlled|verified|lifecycle)-.*\.json$/)) continue;
+          if (!a.name.match(/^(controlled|verified|lifecycle|grid)-.*\.json$/)) continue;
           const data = JSON.parse(a.body ? Buffer.from(a.body, "base64").toString("utf8") : readFileSync(a.path, "utf8"));
-          if (a.name.startsWith("lifecycle-")) {
+          if (a.name.startsWith("grid-")) {
+            for (const run of data.runs) {
+              rows.push({ library: data.library, rate: run.rate, scenario: "8-board grid task duration / update", count: run.samples.length, p50: percentile(run.samples, .5), p95: percentile(run.samples, .95) });
+            }
+          } else if (a.name.startsWith("lifecycle-")) {
             for (const [scenario, samples] of Object.entries(data.samples)) {
               rows.push({ library: data.library, rate: 1, scenario: "lifecycle " + scenario + " task duration", count: samples.length, p50: percentile(samples, .5), p95: percentile(samples, .95) });
             }

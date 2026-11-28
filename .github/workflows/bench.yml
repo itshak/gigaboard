@@ -95,7 +95,7 @@ jobs:
         run: bun x playwright install-deps chromium
       - name: Run head-to-head browser suite
         working-directory: apps/benchmarks
-        run: bun run bench:playwright --grep-invert "controlled positions|verified moves|controlled lifecycle"
+        run: bun run bench:playwright --grep-invert "controlled positions|verified moves|controlled lifecycle|controlled grid"
       - name: Upload browser benchmark JSON and traces
         if: always()
         uses: actions/upload-artifact@v4
@@ -135,7 +135,7 @@ jobs:
         run: bun x playwright install-deps chromium
       - name: Run verified browser suite
         working-directory: apps/benchmarks
-        run: bun run bench:playwright bench/playwright/controlled-positions.spec.ts bench/playwright/verified-moves.spec.ts bench/playwright/lifecycle.spec.ts
+        run: bun run bench:playwright bench/playwright/controlled-positions.spec.ts bench/playwright/verified-moves.spec.ts bench/playwright/lifecycle.spec.ts bench/playwright/multi-board.spec.ts
       - name: Summarize competitive results
         if: always()
         working-directory: apps/benchmarks
@@ -152,10 +152,10 @@ jobs:
           retention-days: 90
 
   # Temporary paired experiment: compare the rendering/FEN batch against
-  # the validated GigaChess 0.6 baseline on the same runner.
+  # the previous rendering baseline on the same runner.
   render-ab:
     if: github.event_name == 'pull_request' && github.head_ref == 'perf/verified-browser-benchmarks'
-    name: Rendering and FEN paired experiment (${{ matrix.os }})
+    name: Lazy overlays paired experiment (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
@@ -166,7 +166,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
         with:
-          ref: 5c295fbc126346ed508a90382ed353b3e9458309
+          ref: 686aa9cee8959528a6aa191065d39a30f0850188
           path: _previous
       - uses: oven-sh/setup-bun@v2
         with:
@@ -194,7 +194,10 @@ jobs:
         run: |
           mkdir -p render-ab-results/before render-ab-results/after
           cp apps/benchmarks/scripts/bench-model.mjs _previous/apps/benchmarks/scripts/
-          # Both revisions use the same model script and original browser workloads.
+          cp apps/benchmarks/src/controlled.tsx _previous/apps/benchmarks/src/
+          cp apps/benchmarks/bench/playwright/{lifecycle,multi-board}.spec.ts _previous/apps/benchmarks/bench/playwright/
+          cp apps/benchmarks/scripts/summarize-competitive.mjs _previous/apps/benchmarks/scripts/
+          # Both revisions use identical benchmark code and workload.
           # Alternate the version order between operating systems to reduce
           # systematic warm-run advantage.
           if [ "${{ runner.os }}" = "Windows" ]; then versions="after before"; else versions="before after"; fi
@@ -203,7 +206,7 @@ jobs:
             (
               cd "$root/apps/benchmarks"
               node scripts/bench-model.mjs
-              bun run bench:playwright bench/playwright/controlled-positions.spec.ts bench/playwright/verified-moves.spec.ts --grep 'controlled positions .* gigaboard|verified moves .* ultra'
+              bun run bench:playwright bench/playwright/controlled-positions.spec.ts bench/playwright/verified-moves.spec.ts bench/playwright/lifecycle.spec.ts bench/playwright/multi-board.spec.ts --grep 'controlled (positions|lifecycle|grid) .* gigaboard|verified moves .* ultra'
               node scripts/summarize-competitive.mjs
             )
             cp "$root/apps/benchmarks/bench-results/model.json" "render-ab-results/$version/"
