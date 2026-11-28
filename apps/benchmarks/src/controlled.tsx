@@ -63,6 +63,7 @@ function renderedPlacement(host: HTMLElement, selector: string, pieceAttr: strin
 async function prepare(
   library: ControlledLibrary,
   host: HTMLElement,
+  boardIndex: number,
 ): Promise<() => Adapter | Promise<Adapter>> {
   if (library === "lightsquare") {
     const { lightsquare } = await import("@kibitzo/lightsquare");
@@ -173,7 +174,14 @@ async function prepare(
     return () =>
       reactAdapter(
         (fen) => (
-          <Chessboard options={{ position: fen, showAnimations: false, allowDragging: false }} />
+          <Chessboard
+            options={{
+              id: `competitive-board-${boardIndex}`,
+              position: fen,
+              showAnimations: false,
+              allowDragging: false,
+            }}
+          />
         ),
         () => renderedPlacement(host, "[data-piece]", "data-piece"),
       );
@@ -182,7 +190,14 @@ async function prepare(
     const { ChessiroCanvas } = await import("chessiro-canvas");
     return () =>
       reactAdapter(
-        (fen) => <ChessiroCanvas position={fen} showAnimations={false} animationDurationMs={0} />,
+        (fen) => (
+          <ChessiroCanvas
+            position={fen}
+            showAnimations={false}
+            animationDurationMs={0}
+            showMargin={false}
+          />
+        ),
         () => renderedPlacement(host, "img[alt]", "alt"),
       );
   }
@@ -206,7 +221,7 @@ async function main(): Promise<void> {
       hosts.push(child);
     }
   }
-  const mounts = await Promise.all(hosts.map((element) => prepare(library, element)));
+  const mounts = await Promise.all(hosts.map((element, index) => prepare(library, element, index)));
   const mount = async (): Promise<Adapter> => {
     const adapters = await Promise.all(mounts.map((factory) => factory()));
     if (adapters.length === 1) return adapters[0]!;
@@ -216,8 +231,11 @@ async function main(): Promise<void> {
       },
       placement: () => {
         const first = adapters[0]!.placement();
-        for (const board of adapters.slice(1)) {
-          if (board.placement() !== first) throw new Error("Grid boards disagree");
+        for (let i = 1; i < adapters.length; i++) {
+          const actual = adapters[i]!.placement();
+          if (actual !== first) {
+            throw new Error(`Grid board ${i + 1} differs from board 1: ${actual} vs ${first}`);
+          }
         }
         return first;
       },
