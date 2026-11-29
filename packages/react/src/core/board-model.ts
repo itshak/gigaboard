@@ -239,6 +239,9 @@ export function createBoardModel(
   let selected: SquareIndex | null = null;
   let lastMove: PackedMove | null = null;
   let lastAnimations: readonly AnimDescriptor[] = [];
+  // The fallback diff is only needed if a consumer reads lastAnimations.
+  // Retain the previous immutable board until that read or the next commit.
+  let pendingDiff: Uint8Array | undefined;
   let disposed = false;
 
   const stageBuffer = new Uint8Array(64);
@@ -336,7 +339,13 @@ export function createBoardModel(
   const commitWith = (triggerMove: PackedMove | null): void => {
     const prev = store.getSnapshot();
     const next = buildSnapshot();
-    lastAnimations = planAnimations(prev.board, next.board, triggerMove);
+    if (triggerMove === null) {
+      pendingDiff = prev.board;
+      lastAnimations = [];
+    } else {
+      pendingDiff = undefined;
+      lastAnimations = planAnimations(prev.board, next.board, triggerMove);
+    }
     store.commit(next);
   };
 
@@ -354,6 +363,7 @@ export function createBoardModel(
       arrows: arrowModel.arrows,
       premoves: premoveBuffer.all,
     };
+    pendingDiff = undefined;
     lastAnimations = [];
     store.commit(freezeSnapshots ? Object.freeze(next) : next);
   };
@@ -710,6 +720,10 @@ export function createBoardModel(
     legalMoveCache: legalMoveIndex,
     engine,
     get lastAnimations() {
+      if (pendingDiff !== undefined) {
+        lastAnimations = planAnimations(pendingDiff, store.getSnapshot().board, null);
+        pendingDiff = undefined;
+      }
       return lastAnimations;
     },
 

@@ -56,6 +56,16 @@ results.push(measure("game-over query opening position", () => {
   if (probe.isGameOver()) throw new Error("Unexpected terminal position");
 }, Math.min(N, 20000)));
 probe.dispose();
+results.push(measure("controlled FEN with animation descriptor read", (i) => {
+  model.syncPosition({ fen: i % 2 === 0 ? next : start });
+  checksum += model.lastAnimations.length;
+}, Math.min(N, 20000)));
+results.push(measure("move + undo with animation descriptor reads", () => {
+  if (model.tryMove(12, 28) === null) throw new Error("Move failed");
+  checksum += model.lastAnimations.length;
+  if (model.undo() === null) throw new Error("Undo failed");
+  checksum += model.lastAnimations.length;
+}, Math.min(N, 20000)));
 if (!checksum) throw new Error("Benchmark did no work");
 model.dispose();
 const report = { node: process.version, os: platform(), arch: arch(), release: release(), cpu: cpus()[0]?.model, checksum, results };

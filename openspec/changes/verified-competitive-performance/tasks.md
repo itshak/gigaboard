@@ -84,3 +84,7 @@
 - [x] b5bef08 size 28,047 B (+34 B relative to b99e981); reject the latest engine load/terminal consolidation, restore verified b99e981 adapter.
 - [x] Reduce check highlight to one checked-king-square selector and one component; retain no board scan outside check, preserve position/turn/orientation and check removal. Test consecutive checked FENs, same placement and reset.
 - [ ] Verify size and benchmark paired revision. PR23 image-only experiment remains separately queued.
+
+- [x] Independent fallback animation experiment on green 217e42c: defer board-diff descriptors until first lastAnimations read; retain immutable previous board only until read/next commit. Packed-move path stays eager. Metadata commits discard pending diff. Preserve latest-commit semantics, stable descriptor identity, and availability inside subscribers.
+- [x] Add regression tests for consecutive unread loads, subscriber reads, metadata clearing and subsequent packed moves; benchmark with and without explicit animation descriptor reads.
+- [ ] Validate paired results on three OS, all correctness gates and unchanged size budget; do not merge unverified combined candidate.
