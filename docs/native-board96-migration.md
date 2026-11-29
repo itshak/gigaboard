@@ -10,7 +10,7 @@ Legal EP normalization and the existing null/history policy are preserved.
 The adapter retains the existing cold zero-hash convention until tables
 load. Playable FEN import is stricter than the old setup parser.
 
-CI installs the exact package built from GigaChess a35a200 into a temporary
+CI installs the exact package built from GigaChess 5eeb6429cfcfca2a65f7223301c2da2a97d71aa6 into a temporary
 workspace lockfile and runs React package typecheck/build/tests on Linux,
 macOS and Windows. The published dependency and lockfile remain unchanged
 until GigaChess 0.7.0 is released; do not merge or publish this branch
