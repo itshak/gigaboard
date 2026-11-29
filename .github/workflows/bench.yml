@@ -95,7 +95,7 @@ jobs:
         run: bun x playwright install-deps chromium
       - name: Run head-to-head browser suite
         working-directory: apps/benchmarks
-        run: bun run bench:playwright --grep-invert "controlled positions|verified moves|controlled lifecycle|controlled grid|animated positions"
+        run: bun run bench:playwright --grep-invert "controlled positions|verified moves|controlled lifecycle|controlled grid|animated positions|isolated grid"
       - name: Upload browser benchmark JSON and traces
         if: always()
         uses: actions/upload-artifact@v4
@@ -135,7 +135,7 @@ jobs:
         run: bun x playwright install-deps chromium
       - name: Run verified browser suite
         working-directory: apps/benchmarks
-        run: bun run bench:playwright bench/playwright/controlled-positions.spec.ts bench/playwright/verified-moves.spec.ts bench/playwright/lifecycle.spec.ts bench/playwright/multi-board.spec.ts bench/playwright/animation-comparison.spec.ts
+        run: bun run bench:playwright bench/playwright/controlled-positions.spec.ts bench/playwright/verified-moves.spec.ts bench/playwright/lifecycle.spec.ts bench/playwright/multi-board.spec.ts bench/playwright/animation-comparison.spec.ts bench/playwright/grid-isolated.spec.ts
       - name: Summarize competitive results
         if: always()
         working-directory: apps/benchmarks

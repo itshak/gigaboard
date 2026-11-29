@@ -62,3 +62,7 @@
 - [x] 8d1dc74: 476 tests pass on Bun and Node; all 12 benchmark jobs pass, visual/FeelLab pass. Size 28,002 B. Paired make+undo 1.06/1.02/1.02x, controlled FEN 1.08/1.00/1.07x, eight-board 1.11/0.86/0.78x. Retain provisionally.
 - [x] Experiment: omit empty selection/last-move pseudo-elements only on read-only grids, retain eager interactive highlights, preserve programmatic selection and last move. Share overlay coordinate geometry and reduced-motion helper.
 - [ ] Verify pseudo-element materialization in Chromium/WebKit, measure against 8d1dc74, keep 28 KB limit.
+
+- [x] cfa5798 size, visual and FeelLab pass; performance and CI queued. d09e9b3 visual passes but size over by 38 B; do not stack unvalidated renderer changes.
+- [x] Add independent eight-board benchmark separating two-frame update TaskDuration from explicit placement validation TaskDuration, preserving the existing aggregate benchmark. Run every position through all-eight-board verification; report first-check completion and omit timing ranks for incomplete workloads.
+- [ ] Compare separated diagnostics across seven libraries on three operating systems; quantify validation overhead before interpreting multi-board rankings. Geometry verification methods remain heterogeneous; do not claim equivalent validation costs or native display latency.

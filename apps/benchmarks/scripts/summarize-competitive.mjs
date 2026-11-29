@@ -5,6 +5,7 @@ const path = "bench-results/playwright-report.json";
 if (!existsSync(path)) throw new Error("Missing Playwright report");
 const report = JSON.parse(readFileSync(path, "utf8"));
 const rows = [];
+const diagnostics = [];
 function percentile(values, fraction) {
   if (!values.length) throw new Error("Missing samples");
   const sorted = [...values].sort((a, b) => a - b);
@@ -25,6 +26,24 @@ function walk(suite) {
                 const values = samples.map(s => s[field]);
                 rows.push({ library: data.library, rate, scenario, count: values.length, p50: percentile(values, .5), p95: percentile(values, .95) });
               }
+            }
+          } else if (a.name.startsWith("grid-isolated-")) {
+            for (const rate of [1, 4]) {
+              const samples = data.runs.filter(r => r.rate === rate).flatMap(r => r.samples);
+              const completed = samples.filter(s => s.completedAtFirstCheck);
+              const completion = completed.length / samples.length;
+              // A completed-at-first-check rate below 100% is diagnostic
+              // only, not a comparable settled-update timing.
+              for (const [field, scenario] of [
+                ["updateTaskMs", "8-board two-frame update task (excl. validation)"],
+                ["validationTaskMs", "8-board validation task (separate diagnostic)"],
+                ["totalTaskMs", "8-board two-frame update + validation task"],
+              ]) {
+                if (completion !== 1) continue;
+                const values = completed.map(s => s[field]);
+                rows.push({ library: data.library, rate, scenario, count: values.length, p50: percentile(values, .5), p95: percentile(values, .95) });
+              }
+              diagnostics.push({ library: data.library, rate, firstCheckCompleted: completed.length, count: samples.length });
             }
           } else if (a.name.startsWith("grid-")) {
             for (const run of data.runs) {
@@ -54,7 +73,7 @@ function walk(suite) {
 }
 for (const suite of report.suites ?? []) walk(suite);
 const env = { os: platform(), arch: arch(), release: release(), cpu: cpus()[0]?.model, node: process.version, sha: process.env.GITHUB_SHA };
-writeFileSync("bench-results/competitive-summary.json", JSON.stringify({ env, rows, stats: report.stats }, null, 2) + "\n");
+writeFileSync("bench-results/competitive-summary.json", JSON.stringify({ env, rows, diagnostics, stats: report.stats }, null, 2) + "\n");
 const md = [
   "## Verified competitive benchmarks",
   "",
@@ -63,6 +82,10 @@ const md = [
   "| Scenario | CPU slowdown | Library | Samples | Median (ms) | p95 (ms) |",
   "|---|---:|---|---:|---:|---:|",
   ...rows.sort((a,b) => a.scenario.localeCompare(b.scenario) || a.rate - b.rate || a.p50 - b.p50).map(r => `| ${r.scenario} | ${r.rate}x | ${r.library} | ${r.count} | ${r.p50.toFixed(3)} | ${r.p95.toFixed(3)} |`),
+  "",
+  ...diagnostics.map(d => `Isolated grid completion: ${d.library} ${d.rate}x — ${d.firstCheckCompleted}/${d.count} positions verified at first check.`),
+  "",
+  "Isolated grid task timings exclude the explicit placement read from the update interval. Validation can itself force layout; report its task cost separately and retain the combined result. Two frames are not a direct presentation-latency measurement. The adapters' verification methods differ. Incomplete first-check workloads are not ranked.",
   "",
   "Compare only within the same scenario, CPU slowdown and runner. API completion is not paint latency. Missing or failed workloads are not ranked. Headless Chromium results do not establish native WebView or 120 Hz performance.",
   "",
