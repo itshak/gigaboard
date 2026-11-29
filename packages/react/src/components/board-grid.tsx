@@ -10,30 +10,33 @@
  * layers inside the board container.
  */
 
-import { memo, type ReactNode, useMemo } from "react";
+import { memo, type ReactNode, useEffect, useMemo } from "react";
 import type { BoardCell, BoardModel, SquareIndex } from "../core/index.js";
+import { buildSquareOrder } from "../lib/geometry.js";
 import type { Orientation, SquareContext } from "../types.js";
 import { Square } from "./square.js";
 
-/** Build the order squares should appear in for a given orientation. */
-function buildSquareOrder(orientation: Orientation): SquareIndex[] {
-  const squares: SquareIndex[] = [];
-  if (orientation === "white") {
-    // White at bottom: rank 7 (top) first, rank 0 (bottom) last.
-    for (let rank = 7; rank >= 0; rank--) {
-      for (let file = 0; file < 8; file++) {
-        squares.push((rank * 8 + file) as SquareIndex);
-      }
-    }
-  } else {
-    // Black at bottom: rank 0 (top) first, rank 7 (bottom) last, files flipped.
-    for (let rank = 0; rank < 8; rank++) {
-      for (let file = 7; file >= 0; file--) {
-        squares.push((rank * 8 + file) as SquareIndex);
-      }
-    }
-  }
-  return squares;
+/** Singleton id used to dedupe the injected focus-ring style element. */
+const FOCUS_STYLE_ID = "gb-focus-ring-styles";
+
+/**
+ * Inject the keyboard-focus ring CSS once per document. SSR-safe
+ * (early-returns when there's no `document`). The rule uses
+ * `:focus-visible` so the ring only appears for genuine keyboard
+ * navigation — page-load hydration, programmatic focus without prior
+ * keyboard activity, and pointer clicks all keep it hidden.
+ */
+function injectFocusRingStyles(): void {
+  if (typeof document === "undefined") return;
+  if (document.getElementById(FOCUS_STYLE_ID) !== null) return;
+  const style = document.createElement("style");
+  style.id = FOCUS_STYLE_ID;
+  style.textContent = `
+[data-gb-square]:focus-visible {
+  box-shadow: inset 0 0 0 3px rgba(255, 206, 76, 0.95);
+}
+`;
+  document.head.appendChild(style);
 }
 
 /** Props for {@link BoardGrid}. */
@@ -83,6 +86,7 @@ export const BoardGrid = memo(function BoardGrid({
   getSquareAriaLabel,
   onSquareFocus,
 }: BoardGridProps) {
+  useEffect(injectFocusRingStyles, []);
   const squares = useMemo(() => buildSquareOrder(orientation), [orientation]);
 
   return (

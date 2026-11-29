@@ -21,6 +21,7 @@ import {
   type SquareIndex,
 } from "gigaboard/core";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 
 type ArrowMode = "none" | "empty" | "populated";
@@ -37,6 +38,7 @@ interface AudioE2EApi {
   controlledFen(): string;
   cues(): MoveSoundKey[];
   moveCount(): number;
+  rejectedCount(): number;
   clearCues(): void;
   reset(fen?: string): Promise<void>;
   externalMove(uci: string, includeTransition?: boolean): void;
@@ -63,6 +65,7 @@ function AudioFixture() {
   const rejectNextRef = useRef(false);
   const cuesRef = useRef<MoveSoundKey[]>([]);
   const acceptedMovesRef = useRef(0);
+  const rejectedMovesRef = useRef(0);
 
   useEffect(() => {
     const next = createBoardModel(createGigachessAdapter());
@@ -94,6 +97,7 @@ function AudioFixture() {
     if (model === null) return;
     if (rejectNextRef.current) {
       rejectNextRef.current = false;
+      rejectedMovesRef.current++;
       model.load(controlledFenRef.current);
       return;
     }
@@ -111,21 +115,30 @@ function AudioFixture() {
       controlledFen: () => controlledFenRef.current,
       cues: () => cuesRef.current.slice(),
       moveCount: () => acceptedMovesRef.current,
+      rejectedCount: () => rejectedMovesRef.current,
       clearCues: () => {
         cuesRef.current = [];
       },
       async reset(fen = START) {
         rejectNextRef.current = false;
-        model.load(fen);
-        controlledFenRef.current = fen;
-        setPositionTransition(null);
-        setControlledFen(fen);
+        // Commit the host FEN and its model acknowledgement together.
+        // Layout effects (including semantic cue delivery) finish inside
+        // flushSync, unlike a frame wait under WebKit scheduling.
+        flushSync(() => {
+          model.load(fen);
+          controlledFenRef.current = fen;
+          setPositionTransition(null);
+          setControlledFen(fen);
+        });
         acceptedMovesRef.current = 0;
-        // Let the host FEN render settle before clearing any artificial
-        // reset cue; assertions concern subsequent real user interactions.
+        rejectedMovesRef.current = 0;
+        // Allow the paint to settle after the synchronous host commit.
         await new Promise<void>((resolve) =>
           requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
         );
+        if (model.engine.fen() !== fen || controlledFenRef.current !== fen) {
+          throw new Error("Audio fixture reset did not settle");
+        }
         cuesRef.current = [];
       },
       externalMove(uci, includeTransition = false) {

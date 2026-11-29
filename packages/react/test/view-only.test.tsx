@@ -8,9 +8,10 @@
  * order by asserting no square holds `tabindex=0`.
  */
 
-import { fireEvent, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { BoardModel } from "../src/core/index.js";
+import { Chessboard } from "../src/chessboard.js";
+import type { BoardModel, SquareIndex } from "../src/core/index.js";
 import {
   installBoardGeometry,
   makeBoardModel,
@@ -47,6 +48,15 @@ describe("viewOnly", () => {
     }
   });
 
+  it("does not allocate drag ghosts until dragging is enabled", () => {
+    const { rerender } = render(<Chessboard game={model} viewOnly />);
+    expect(container().querySelector('[data-layer="drag"]')).toBeNull();
+    rerender(<Chessboard game={model} />);
+    expect(container().querySelectorAll("[data-drag-cell]")).toHaveLength(12);
+    rerender(<Chessboard game={model} allowDrag={false} />);
+    expect(container().querySelector('[data-layer="drag"]')).toBeNull();
+  });
+
   it("ignores drag attempts", () => {
     renderBoard(model, { viewOnly: true });
     const root = container();
@@ -78,6 +88,22 @@ describe("viewOnly", () => {
     fireEvent(root, pointerEvent("pointerup", { x: h8.x, y: h8.y, button: 2 }));
 
     expect(model.getSnapshot().arrows.length).toBe(0);
+  });
+
+  it("preserves programmatic selection and last-move attributes in read-only mode", () => {
+    renderBoard(model, { viewOnly: true });
+    const e2 = screen.getByLabelText("e2");
+    const e4 = screen.getByLabelText("e4");
+    act(() => model.selectSquare(12 as SquareIndex));
+    expect(e2.getAttribute("data-gb-selection")).toBe("selected");
+    expect(e4.getAttribute("data-gb-selection")).toBe("legal-quiet");
+    act(() => model.tryMove(12 as SquareIndex, 28 as SquareIndex));
+    expect(e2.getAttribute("data-gb-selection")).toBeNull();
+    expect(e2.getAttribute("data-gb-last-move")).toBe("from");
+    expect(e4.getAttribute("data-gb-last-move")).toBe("to");
+    act(() => model.undo());
+    expect(e2.getAttribute("data-gb-last-move")).toBeNull();
+    expect(e4.getAttribute("data-gb-last-move")).toBeNull();
   });
 
   it("still applies programmatic arrow placement", () => {

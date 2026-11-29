@@ -137,7 +137,7 @@ export function useCursorController(
   }, []);
 
   useEffect(() => {
-    if (model === null) return;
+    if (model === null || !allowDrag) return;
 
     // Track the last value we wrote so we only touch the DOM on change.
     // DOMStringMap deletion on an already-absent key is a no-op, but the
@@ -149,19 +149,6 @@ export function useCursorController(
     const write = (): void => {
       const el = containerRef.current;
       if (el === null) return;
-      if (!allowDrag) {
-        // Drag is off — CSS rules won't match anything without the
-        // attribute, so pull it cleanly if it was set.
-        if (lastTurn !== null) {
-          delete el.dataset["gbTurn"];
-          lastTurn = null;
-        }
-        if (lastPremove !== null) {
-          delete el.dataset["gbPremove"];
-          lastPremove = null;
-        }
-        return;
-      }
       const turn = model.getSnapshot().turn === 0 ? "white" : "black";
       if (turn !== lastTurn) {
         el.dataset["gbTurn"] = turn;

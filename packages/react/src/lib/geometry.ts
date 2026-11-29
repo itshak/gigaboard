@@ -91,3 +91,19 @@ export function squareOf(algebraic: string): SquareIndex | null {
   if (file < 0 || file > 7 || rank < 0 || rank > 7) return null;
   return ((rank << 3) | file) as SquareIndex;
 }
+
+/** Rank-first square order in display coordinates. */
+export function buildSquareOrder(orientation: Orientation): SquareIndex[] {
+  const mask = orientation === "white" ? 56 : 7;
+  return Array.from({ length: 64 }, (_, i) => (i ^ mask) as SquareIndex);
+}
+
+export function queryPieceAt(container: HTMLElement, square: string): HTMLElement | null {
+  return container.querySelector<HTMLElement>(`[data-piece-square="${square}"]`);
+}
+
+/** Top-left percentage coordinates of a square within the board. */
+export function positionOf(index: SquareIndex, orientation: Orientation): { x: number; y: number } {
+  const display = index ^ (orientation === "white" ? 56 : 7);
+  return { x: (display & 7) * 12.5, y: (display >> 3) * 12.5 };
+}

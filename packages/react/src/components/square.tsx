@@ -46,41 +46,30 @@
  * and wipe out any CSS-set gradient overlay.
  */
 
-import { memo, type ReactNode, useCallback, useEffect, useRef } from "react";
+import { type CSSProperties, memo, type ReactNode, useCallback, useEffect, useRef } from "react";
 import type { BoardCell, BoardModel, SquareIndex } from "../core/index.js";
 import { CSS_VARS } from "../default-theme.js";
 import { useSquareCell } from "../hooks/use-board-subscription.js";
+import { algebraicOf } from "../lib/geometry.js";
 import type { SquareContext } from "../types.js";
 
-/** Singleton id used to dedupe the injected focus-ring style element. */
-const FOCUS_STYLE_ID = "gb-focus-ring-styles";
-
-/**
- * Inject the keyboard-focus ring CSS once per document. SSR-safe
- * (early-returns when there's no `document`). The rule uses
- * `:focus-visible` so the ring only appears for genuine keyboard
- * navigation — page-load hydration, programmatic focus without prior
- * keyboard activity, and pointer clicks all keep it hidden.
- */
-function injectFocusRingStyles(): void {
-  if (typeof document === "undefined") return;
-  if (document.getElementById(FOCUS_STYLE_ID) !== null) return;
-  const style = document.createElement("style");
-  style.id = FOCUS_STYLE_ID;
-  style.textContent = `
-[data-gb-square]:focus-visible {
-  box-shadow: inset 0 0 0 3px rgba(255, 206, 76, 0.95);
-}
-`;
-  document.head.appendChild(style);
+// Every square of a given colour has identical static styling. Reuse
+// these objects across boards rather than allocating on every mount.
+function squareStyle(isLight: boolean): CSSProperties {
+  return {
+    position: "relative",
+    backgroundColor: `var(${isLight ? CSS_VARS.SQ_LIGHT : CSS_VARS.SQ_DARK})`,
+    backgroundImage: `var(${isLight ? CSS_VARS.SQ_LIGHT_IMAGE : CSS_VARS.SQ_DARK_IMAGE},none)`,
+    backgroundSize: `var(${CSS_VARS.SQ_IMAGE_SIZE},cover)`,
+    backgroundBlendMode: `var(${CSS_VARS.SQ_BLEND_MODE},normal)`,
+    userSelect: "none",
+    outline: "none",
+    containerType: "size",
+  };
 }
 
-/** Algebraic name (`"a1"`, `"h8"`, …) for a square index. */
-function algebraicOf(index: SquareIndex): string {
-  const file = index & 7;
-  const rank = index >> 3;
-  return `${String.fromCharCode(0x61 + file)}${rank + 1}`;
-}
+const LIGHT_STYLE = squareStyle(true);
+const DARK_STYLE = squareStyle(false);
 
 /** Props for {@link Square}. */
 export interface SquareProps {
@@ -117,7 +106,10 @@ function SquareImpl({
   const file = index & 7;
   const rank = index >> 3;
   const isLight = (file + rank) % 2 === 1;
-  const cell = useSquareCell(model, index) as BoardCell;
+  // Default labels only contain coordinates. Subscribe to piece bytes
+  // only when the host actually consumes them for labels or focus events.
+  const needsCell = getSquareAriaLabel !== undefined || onFocus !== undefined;
+  const cell = useSquareCell(needsCell ? model : null, index) as BoardCell;
   const label = getSquareAriaLabel ? getSquareAriaLabel(index, cell) : algebraicOf(index);
 
   const internalRef = useRef<HTMLDivElement | null>(null);
@@ -132,12 +124,6 @@ function SquareImpl({
     },
     [index, setSquareRef],
   );
-
-  // One-time CSS injection for the `:focus-visible` ring. Idempotent
-  // across remounts via a singleton `<style>` id.
-  useEffect(() => {
-    injectFocusRingStyles();
-  }, []);
 
   // When focus state flips to `true`, move DOM focus to this cell — but
   // ONLY if the board already contains focus. That gate prevents the
@@ -182,26 +168,7 @@ function SquareImpl({
       data-light={isLight ? "true" : "false"}
       onClick={handleClick}
       onFocus={handleFocus}
-      style={{
-        position: "relative",
-        // `backgroundColor` (not the `background` shorthand) so the
-        // CSS `background-image` set by `useSelectionController` (or pseudo-elements)
-        // can layer on top without clobbering this base colour.
-        backgroundColor: `var(${isLight ? CSS_VARS.SQ_LIGHT : CSS_VARS.SQ_DARK})`,
-        backgroundImage: `var(${isLight ? CSS_VARS.SQ_LIGHT_IMAGE : CSS_VARS.SQ_DARK_IMAGE},none)`,
-        backgroundSize: `var(${CSS_VARS.SQ_IMAGE_SIZE},cover)`,
-        backgroundBlendMode: `var(${CSS_VARS.SQ_BLEND_MODE},normal)`,
-        // Cursor is managed by `useCursorController` via injected CSS so
-        // it can flip between `pointer` / `grab` / `grabbing` without a
-        // React re-render per hover.
-        userSelect: "none",
-        // Suppress the browser's default focus ring; the keyboard focus
-        // indicator ships via `:focus-visible` (see `injectFocusRingStyles`).
-        outline: "none",
-        // Squares carry the container-query context so pieces inside can
-        // size relative to this cell (85cqh glyph sizing).
-        containerType: "size",
-      }}
+      style={isLight ? LIGHT_STYLE : DARK_STYLE}
     >
       {renderSquare !== undefined ? renderSquare({ index, isLight, label }) : null}
     </div>

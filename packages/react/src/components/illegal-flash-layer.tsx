@@ -12,32 +12,12 @@
  * a pulse.
  */
 
-import { useLayoutEffect, useRef } from "react";
+import { memo, useLayoutEffect, useRef } from "react";
 import type { SquareIndex } from "../core/index.js";
 import { DEFAULT_ILLEGAL_FLASH_TINT } from "../default-theme.js";
+import { prefersReducedMotion } from "../hooks/use-animation.js";
+import { positionOf } from "../lib/geometry.js";
 import type { Orientation } from "../types.js";
-
-/** CSS-percentage position of the square inside the board. */
-function positionOf(
-  index: SquareIndex,
-  orientation: Orientation,
-): {
-  x: number;
-  y: number;
-} {
-  const file = index & 7;
-  const rank = index >> 3;
-  const col = orientation === "white" ? file : 7 - file;
-  const row = orientation === "white" ? 7 - rank : rank;
-  return { x: col * 12.5, y: row * 12.5 };
-}
-
-function prefersReducedMotion(): boolean {
-  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
-    return false;
-  }
-  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-}
 
 /** Flash duration, in ms. Kept short so it doesn't interfere with UX. */
 const FLASH_DURATION_MS = 280;
@@ -53,7 +33,10 @@ export interface IllegalFlashLayerProps {
  * renders a tinted div and kicks off a one-shot opacity animation via
  * WAAPI. No setState / re-render during the fade.
  */
-export function IllegalFlashLayer({ at, orientation }: IllegalFlashLayerProps) {
+export const IllegalFlashLayer = memo(function IllegalFlashLayer({
+  at,
+  orientation,
+}: IllegalFlashLayerProps) {
   const elRef = useRef<HTMLDivElement | null>(null);
 
   useLayoutEffect(() => {
@@ -91,4 +74,4 @@ export function IllegalFlashLayer({ at, orientation }: IllegalFlashLayerProps) {
       }}
     />
   );
-}
+});

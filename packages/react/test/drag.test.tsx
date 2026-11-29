@@ -49,6 +49,35 @@ describe("drag + drop", () => {
     expect(snap.turn).toBe(Color.Black);
   });
 
+  it("reuses the dragged piece and restores its opacity with animation disabled", () => {
+    renderBoard(model, { animation: { durationMs: 0 } });
+    const root = container();
+    const pawn = root.querySelector<HTMLElement>('[data-piece-square="e2"]')!;
+    const e2 = centreOf("e2");
+    const e4 = centreOf("e4");
+    fireEvent(root, pointerEvent("pointerdown", e2));
+    fireEvent(root, pointerEvent("pointermove", e4));
+    expect(pawn.style.opacity).not.toBe("");
+    fireEvent(root, pointerEvent("pointerup", e4));
+    expect(model.getSnapshot().historyPly).toBe(1);
+    expect(root.querySelector('[data-piece-square="e4"]')).toBe(pawn);
+    expect(pawn.style.opacity).toBe("");
+    expect(root.querySelector('[data-piece-square="e2"]')).toBeNull();
+    expect(root.querySelector('[data-layer="drag"]')?.getAttribute("data-active")).not.toBe("true");
+  });
+
+  it("restores opacity after an aborted drag with animation disabled", () => {
+    renderBoard(model, { animation: { durationMs: 0 } });
+    const root = container();
+    const pawn = root.querySelector<HTMLElement>('[data-piece-square="e2"]')!;
+    fireEvent(root, pointerEvent("pointerdown", centreOf("e2")));
+    fireEvent(root, pointerEvent("pointermove", centreOf("e4")));
+    fireEvent(root, pointerEvent("pointercancel", centreOf("e4")));
+    expect(pawn.style.opacity).toBe("");
+    expect(root.querySelector('[data-piece-square="e2"]')).toBe(pawn);
+    expect(model.getSnapshot().historyPly).toBe(0);
+  });
+
   it("drop on the same square is a no-op", () => {
     renderBoard(model);
     const root = container();

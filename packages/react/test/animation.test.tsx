@@ -204,6 +204,65 @@ describe("useAnimation", () => {
     expect(onMove).not.toHaveBeenCalled();
   });
 
+  it("uses the same flipped-board displacement and duration for controlled and ordinary moves", async () => {
+    const start = model.engine.fen();
+    const next = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1";
+    const animation = { durationMs: 120, easing: "linear" };
+    const { rerender } = renderBoard(model, { orientation: "black", animation });
+    calls.length = 0;
+    act(() => {
+      model.tryMove(12 as SquareIndex, 28 as SquareIndex);
+    });
+    const ordinary = calls.find((c) => c.element.dataset["pieceSquare"] === "e4");
+    expect(ordinary).toBeDefined();
+    act(() => model.load(start));
+    calls.length = 0;
+    rerender(
+      <Chessboard
+        game={model}
+        orientation="black"
+        animation={animation}
+        positionFen={next}
+        positionTransition={{ uci: "e2e4", direction: "forward" }}
+      />,
+    );
+    await waitFor(() => {
+      const controlled = calls.find((c) => c.element.dataset["pieceSquare"] === "e4");
+      expect(controlled?.keyframes).toEqual(ordinary?.keyframes);
+      expect(controlled?.options).toEqual(ordinary?.options);
+    });
+  });
+
+  it("reuses animated read-only images and cancels old glides on rewind", async () => {
+    const supports = vi.spyOn(CSS, "supports").mockReturnValue(true);
+    try {
+      renderBoard(model, { viewOnly: true, animation: { durationMs: 120 } });
+      const pawn = document.querySelector<HTMLElement>('[data-piece-square="e2"]')!;
+      calls.length = 0;
+      act(() => {
+        model.tryMove(12 as SquareIndex, 28 as SquareIndex);
+      });
+      expect(document.querySelector('[data-piece-square="e4"]')).toBe(pawn);
+      expect(pawn.style.translate).toBe("400% 400%");
+      await waitFor(() => expect(calls.some((c) => c.element === pawn)).toBe(true));
+      const cancel = vi.fn();
+      Object.defineProperty(pawn, "getAnimations", {
+        value: () => [{ cancel }],
+        configurable: true,
+      });
+      calls.length = 0;
+      act(() => {
+        model.undo();
+      });
+      expect(document.querySelector('[data-piece-square="e2"]')).toBe(pawn);
+      expect(pawn.style.translate).toBe("400% 600%");
+      expect(cancel).toHaveBeenCalledOnce();
+      expect(calls).toHaveLength(0);
+    } finally {
+      supports.mockRestore();
+    }
+  });
+
   it("animates controlled positionFen rewind transitions", async () => {
     const startingFen = model.engine.fen();
     const afterE4Fen = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1";
