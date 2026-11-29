@@ -243,11 +243,6 @@ export function createBoardModel(
 
   const stageBuffer = new Uint8Array(64);
 
-  const readBoardCopy = (): Uint8Array => {
-    engine.readBoard(stageBuffer);
-    return new Uint8Array(stageBuffer);
-  };
-
   /**
    * `true` when the piece currently on `sq` is a king (either color).
    * Used to gate castling-target normalization: any other piece sliding
@@ -309,7 +304,10 @@ export function createBoardModel(
   };
 
   const buildSnapshot = (): BoardSnapshot => {
-    const board = readBoardCopy();
+    // Each position owns its buffer. Let the adapter fill it directly
+    // instead of copying via the scratch buffer used by king queries.
+    const board = new Uint8Array(64);
+    engine.readBoard(board);
     const hash = engine.hash();
     const legalTargets = computeLegalTargets(board, hash);
     const snap: BoardSnapshot = {

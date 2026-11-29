@@ -96,6 +96,21 @@ describe("createBoardModel — actions", () => {
     expect(before.board[E2]).toBe(BOARD_CELL_WP);
   });
 
+  it("keeps previously published board buffers immutable across moves and loads", () => {
+    const initial = model.getSnapshot().board;
+    const initialBytes = [...initial];
+    expect(model.tryMove(E2, E4)).not.toBeNull();
+    const after = model.getSnapshot().board;
+    const afterBytes = [...after];
+    model.undo();
+    model.redo();
+    model.reset();
+    expect(after).not.toBe(initial);
+    expect([...initial]).toEqual(initialBytes);
+    expect([...after]).toEqual(afterBytes);
+    expect(model.getSnapshot().board).not.toBe(initial);
+  });
+
   it("tryMove(e2, e4) advances the game", () => {
     const m = model.tryMove(E2, E4);
     expect(m).not.toBeNull();

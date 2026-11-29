@@ -53,3 +53,8 @@
 - [x] d97de69: all 473 Bun/Node tests, visual and FeelLab pass; 26 B gzip overage. Paired animation processing 1.25/1.06/0.97x and throttled 1.29/0.97/1.30x; interactive negative outliers despite unchanged animated interaction path. Do not accept yet.
 - [x] Simplify signed FLIP displacement, avoid coordinate object allocation, skip empty unchanged squares and reuse per-subscription scratch arrays. Repeat paired workloads with reversed order to check order effects.
 - [ ] Recheck size limit, regression tests and paired results; retain only reproducible gains.
+
+- [x] ea0d302 repeated paired results (46206528321) confirm animation CPU task gains 1.23/1.20/1.25x Linux/Windows/macOS, throttled 1.25/1.23/2.01x. Earlier drag outliers do not reproduce. Visual and FeelLab pass; 20 B gzip overage remains.
+- [x] Lean snapshot/store experiment: fill newly owned snapshot bytes directly, consolidate unsubscribe implementation, skip square diffs when no square listeners have been installed. Preserve per-square order and snapshot-of-listeners semantics.
+- [x] Add regression tests for retained snapshot bytes, late subscription and subscribe/unsubscribe inside notifications.
+- [ ] Compare to ea0d302 and confirm 28 KB compressed limit in CI.
