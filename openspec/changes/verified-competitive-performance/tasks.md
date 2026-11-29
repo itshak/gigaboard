@@ -66,3 +66,7 @@
 - [x] cfa5798 size, visual and FeelLab pass; performance and CI queued. d09e9b3 visual passes but size over by 38 B; do not stack unvalidated renderer changes.
 - [x] Add independent eight-board benchmark separating two-frame update TaskDuration from explicit placement validation TaskDuration, preserving the existing aggregate benchmark. Run every position through all-eight-board verification; report first-check completion and omit timing ranks for incomplete workloads.
 - [ ] Compare separated diagnostics across seven libraries on three operating systems; quantify validation overhead before interpreting multi-board rankings. Geometry verification methods remain heterogeneous; do not claim equivalent validation costs or native display latency.
+
+- [x] Independent image renderer experiment on green 40ff3d9: diff previous immutable board bytes before accessing DOM slots; remove flex and container-query sizing from known full-size image wrappers only. Preserve custom renderer, grid, hit-test, WAAPI transform, image sizing and piece filter.
+- [x] Add regression coverage for identical-placement FEN loads, arbitrary material changes and reset; retain capture, castling, promotion, orientation, drag and animation coverage.
+- [ ] Validate original size gate, visual/FeelLab and paired three-platform isolated grid timing.

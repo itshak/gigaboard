@@ -125,6 +125,26 @@ describe("render budget", () => {
     expect(container.querySelector('[data-piece-square="e4"]')).not.toBeNull();
   });
 
+  it("keeps image identity on metadata-only loads and matches arbitrary position replacements", () => {
+    const { container } = render(
+      <Chessboard game={model} viewOnly animation={{ durationMs: 0 }} />,
+    );
+    const pieces = () => Array.from(container.querySelectorAll("[data-piece-square]"));
+    const initial = pieces();
+    act(() => model.load(model.engine.fen().replace(/ 0 1$/, " 1 2")));
+    expect(pieces()).toEqual(initial);
+    act(() => model.load("4k3/8/8/8/8/8/8/4K3 w - - 0 1"));
+    expect(pieces()).toHaveLength(2);
+    act(() => model.load("4k3/8/8/3q4/4Q3/8/8/4K3 b - - 0 1"));
+    expect(pieces()).toHaveLength(4);
+    expect(container.querySelector('[data-piece-square="d5"][data-piece-cell="11"]')).not.toBeNull();
+    expect(container.querySelector('[data-piece-square="e4"][data-piece-cell="5"]')).not.toBeNull();
+    act(() => model.reset());
+    expect(pieces()).toHaveLength(32);
+    expect(container.querySelector('[data-piece-square="d5"]')).toBeNull();
+    expect(container.querySelector('[data-piece-square="e4"]')).toBeNull();
+  });
+
   it("keeps custom piece rendering on the React path", () => {
     const pieces = vi.fn(({ square }: { square: number }) => <span data-custom-square={square} />);
     const { container } = render(
