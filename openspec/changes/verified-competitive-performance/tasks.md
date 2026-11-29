@@ -66,3 +66,8 @@
 - [x] cfa5798 size, visual and FeelLab pass; performance and CI queued. d09e9b3 visual passes but size over by 38 B; do not stack unvalidated renderer changes.
 - [x] Add independent eight-board benchmark separating two-frame update TaskDuration from explicit placement validation TaskDuration, preserving the existing aggregate benchmark. Run every position through all-eight-board verification; report first-check completion and omit timing ranks for incomplete workloads.
 - [ ] Compare separated diagnostics across seven libraries on three operating systems; quantify validation overhead before interpreting multi-board rankings. Geometry verification methods remain heterogeneous; do not claim equivalent validation costs or native display latency.
+
+- [x] PR18 and PR20 all workflows green. PR18 eight-board paired 1.17/1.19/0.89x normal and 1.38/1.23/0.64x throttled. Mac runner swings also affect unchanged interactive paths; retain provisionally. PR19 reject combined square setup experiment (38 B over budget; widespread regressions).
+- [x] PR20 isolated update task medians (ms), Linux/Windows/macOS: GigaBoard 1.861/1.926/2.595, Lightsquare 1.165/1.092/2.254, Chessground 1.285/1.202/2.488. All three verify 60/60 first checks per OS/rate. RCB incomplete; not ranked. GigaBoard remains third among six qualifying libraries; validation overhead only partly explains gap.
+- [x] Experiment: copy-on-write listener arrays preserve insertion order, Set deduplication, idempotent cleanup, and per-notification snapshot semantics without cloning Sets per commit. Add duplicate and nested-notification tests, core subscribed workloads and paired isolated grid measurements.
+- [ ] Compare against 40ff3d9; verify size limit and all correctness gates.

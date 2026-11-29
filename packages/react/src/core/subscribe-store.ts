@@ -44,35 +44,32 @@ export interface BoardStore {
 /** Create a new board store initialised with `initial`. */
 export function createBoardStore(initial: BoardSnapshot): BoardStore {
   let snapshot: BoardSnapshot = initial;
-  const globalListeners = new Set<Listener>();
-  // Sparse, initially empty: image-only boards have no square subscriptions.
-  const squareListeners: Array<Set<Listener> | undefined> = [];
+  // Slot zero holds global listeners, 1..64 hold square listeners.
+  // Replace arrays only when subscriptions change; notifications can
+  // iterate an immutable snapshot without allocating a copy per commit.
+  const listeners: Array<readonly Listener[] | undefined> = [];
 
-  const notify = (set: Set<Listener>): void => {
-    // Snapshot the iteration set before firing. A listener that unsubscribes
-    // its neighbour mid-iteration would otherwise skip it.
-    for (const l of [...set]) l();
+  const notify = (list: readonly Listener[] | undefined): void => {
+    if (list) for (const listener of list) listener();
   };
 
   const getSnapshot = (): BoardSnapshot => snapshot;
 
-  const subscribeTo = (set: Set<Listener>, listener: Listener): Unsubscribe => {
-    set.add(listener);
+  const subscribeAt = (index: number, listener: Listener): Unsubscribe => {
+    const current = listeners[index] ?? [];
+    if (!current.includes(listener)) listeners[index] = [...current, listener];
     let alive = true;
     return () => {
       if (!alive) return;
       alive = false;
-      set.delete(listener);
+      listeners[index] = listeners[index]?.filter((item) => item !== listener);
     };
   };
 
-  const subscribe = (listener: Listener): Unsubscribe => subscribeTo(globalListeners, listener);
+  const subscribe = (listener: Listener): Unsubscribe => subscribeAt(0, listener);
 
-  const subscribeSquare = (index: SquareIndex, listener: Listener): Unsubscribe => {
-    const set = squareListeners[index] ?? new Set<Listener>();
-    squareListeners[index] = set;
-    return subscribeTo(set, listener);
-  };
+  const subscribeSquare = (index: SquareIndex, listener: Listener): Unsubscribe =>
+    subscribeAt(index + 1, listener);
 
   const commit = (next: BoardSnapshot): void => {
     if (next === snapshot) return;
@@ -81,13 +78,12 @@ export function createBoardStore(initial: BoardSnapshot): BoardStore {
 
     const prevBoard = prev.board;
     const nextBoard = next.board;
-    if (squareListeners.length > 0 && prevBoard !== nextBoard) {
+    if (listeners.length > 1 && prevBoard !== nextBoard) {
       for (let i = 0; i < 64; i++) {
-        const set = squareListeners[i];
-        if (set && set.size > 0 && prevBoard[i] !== nextBoard[i]) notify(set);
+        if (prevBoard[i] !== nextBoard[i]) notify(listeners[i + 1]);
       }
     }
-    if (globalListeners.size > 0) notify(globalListeners);
+    notify(listeners[0]);
   };
 
   return { getSnapshot, subscribe, subscribeSquare, commit };
