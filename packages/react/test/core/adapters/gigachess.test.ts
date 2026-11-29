@@ -376,6 +376,21 @@ describe("native execution parity with the GigaChess facade", () => {
     engine.dispose();
   });
 
+  it("preserves promotion input handling on ordinary moves and promotion ranks", () => {
+    const engine = createGigachessAdapter();
+    try {
+      // The previous full generator ignores promotion requests on normal moves.
+      expect(engine.makeMove(E2, E4, 1)).toBe(packMove(12, 28));
+      engine.load("4k3/P7/8/8/8/8/8/4K3 w - - 0 1");
+      expect(engine.makeMove(48 as SquareIndex, 56 as SquareIndex, 1.5 as PieceType)).toBeNull();
+      expect(engine.makeMove(48 as SquareIndex, 56 as SquareIndex, 0 as PieceType)).toBe(
+        packMove(48, 56, 4),
+      );
+    } finally {
+      engine.dispose();
+    }
+  });
+
   it("defaults to queen promotion and accepts every explicit promotion", () => {
     const fen = "4k3/P7/8/8/8/8/8/4K3 w - - 0 1";
     const engine = createGigachessAdapter(fen);

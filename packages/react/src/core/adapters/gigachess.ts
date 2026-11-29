@@ -36,18 +36,8 @@ export function preloadGigachessAdapter(): Promise<void> {
 }
 
 function promoRole(code: number): Role | undefined {
-  switch (code) {
-    case 1:
-      return 1 as Role; // Knight
-    case 2:
-      return 2 as Role; // Bishop
-    case 3:
-      return 3 as Role; // Rook
-    case 4:
-      return 4 as Role; // Queen
-    default:
-      return undefined;
-  }
+  // GigaChess role values and Move2 promotion codes agree for N/B/R/Q.
+  return code >= 1 && code <= 4 && Number.isInteger(code) ? (code as Role) : undefined;
 }
 
 /** Write one role from its 64-bit (two 32-bit halves) occupancy. */
@@ -149,17 +139,10 @@ export function createGigachessAdapter(fen?: string): EngineAdapter {
       // The pinned GigaChess version checks a single non-king origin with
       // its singlePieceContext. Keep the full generator for king moves
       // and castling, whose canonical rook targets need extra handling.
-      const promo =
-        role === 0 && to >> 3 === (board.turn === 0 ? 7 : 0) ? requestedPromotion : 0;
+      const promo = role === 0 && to >> 3 === (board.turn === 0 ? 7 : 0) ? requestedPromotion : 0;
       const promotedRole = promoRole(promo);
-      if (promo !== 0 && promotedRole === undefined) return null;
-      if (
-        !isLegal(board.pos, {
-          from,
-          to,
-          ...(promotedRole !== undefined ? { promotion: promotedRole } : {}),
-        })
-      )
+      if (promo && promotedRole === undefined) return null;
+      if (!isLegal(board.pos, promotedRole ? { from, to, promotion: promotedRole } : { from, to }))
         return null;
       selected = (from | (to << 6) | (promo << 12)) as PackedMove;
     } else {

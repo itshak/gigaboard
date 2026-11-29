@@ -89,3 +89,7 @@
 - [x] Independent targeted move validation on green 217e42c: validate non-king moves via GigaChess v0.6.0 isLegal single-piece context instead of generating all moves; reject wrong-turn/empty origins, preserve default promotion and canonical king/castling path.
 - [x] Exhaustively compare all 4096 origin/destination pairs per tactical fixture with full generator, verify reverse replay/FEN/hash and existing explicit promotions; add direct adapter legal/rejected move benchmarks.
 - [ ] Require differential correctness, size and paired three-platform results before selection.
+
+- [x] PR24 corrected revision all non-performance workflows green; performance queued. PR25 size/visual/FeelLab green; CI and performance queued. PR26 first revision 13 B over budget.
+- [x] Compact promotion role mapping (exact integer 1..4) and avoid object spread in targeted legality query. Explicitly test ignored promotion on a normal move, fractional promotion rejection, and queen default for zero.
+- [ ] Check corrected PR26 size, lint, all exhaustive move fixtures, and paired benchmark; keep independent pending evidence.
