@@ -22,19 +22,15 @@ function readRound(name) {
   };
   for (const item of model.results) add(`core: ${item.name}`, item.medianNs);
   for (const item of browser.rows) {
-    // Grid legacy summary has one row per repeat, unlike other workloads.
     const key = `browser: ${item.scenario} (${item.rate}x)`;
-    if (item.scenario === "8-board grid task duration / update") continue;
     if (item.library !== "gigaboard") continue;
     add(key, item.p50);
   }
   for (const rate of [1, 4]) {
-    const grid = browser.rows
-      .filter((r) => r.library === "gigaboard" && r.rate === rate &&
-        r.scenario === "8-board grid task duration / update")
-      .map((r) => r.p50).sort((a, b) => a - b);
-    if (grid.length !== 3) throw new Error("Expected three grid repeats");
-    add(`browser: 8-board grid task duration / update (${rate}x)`, grid[1]);
+    const grid = browser.rows.find((r) =>
+      r.library === "gigaboard" && r.rate === rate &&
+      r.scenario === "8-board grid task duration / update");
+    if (!grid || grid.count !== 3) throw new Error("Expected three grid repeats");
     const diagnostic = browser.diagnostics.find((r) => r.library === "gigaboard" && r.rate === rate);
     if (!diagnostic || diagnostic.firstCheckCompleted !== diagnostic.count || diagnostic.count !== 60) {
       throw new Error("Incomplete isolated grid validation");
@@ -73,10 +69,8 @@ const md = [
   "",
   "Two pairs are diagnostics, not a statistical confidence interval. Opposite-direction results remain inconclusive.",
   "",
-].join("
-");
-writeFileSync(join(root, "paired-summary.json"), JSON.stringify({ rounds, ratios }, null, 2) + "
-");
+].join("\n");
+writeFileSync(join(root, "paired-summary.json"), JSON.stringify({ rounds, ratios }, null, 2) + "\n");
 writeFileSync(join(root, "paired-summary.md"), md);
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, md);
 console.log(md);
