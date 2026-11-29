@@ -62,3 +62,7 @@
 - [x] 8d1dc74: 476 tests pass on Bun and Node; all 12 benchmark jobs pass, visual/FeelLab pass. Size 28,002 B. Paired make+undo 1.06/1.02/1.02x, controlled FEN 1.08/1.00/1.07x, eight-board 1.11/0.86/0.78x. Retain provisionally.
 - [x] Experiment: omit empty selection/last-move pseudo-elements only on read-only grids, retain eager interactive highlights, preserve programmatic selection and last move. Share overlay coordinate geometry and reduced-motion helper.
 - [ ] Verify pseudo-element materialization in Chromium/WebKit, measure against 8d1dc74, keep 28 KB limit.
+
+- [x] cfa5798: size-limit passes at 27.99 KB; visual regression passes. Remaining checks pending.
+- [x] Shared square setup experiment: inject focus CSS once per grid instead of 64 effects; reuse light/dark square styles and disabled cell subscription callbacks. Do not subscribe cursor controller when drag disabled; verify cleanup and current turn on re-enable.
+- [ ] Compare against cfa5798 on three operating systems; confirm size, keyboard accessibility, visual and pointer checks.

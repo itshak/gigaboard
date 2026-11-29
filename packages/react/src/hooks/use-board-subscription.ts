@@ -36,6 +36,10 @@ export function useBoardSlice<T>(model: BoardModel, selector: (snapshot: BoardSn
   return useSyncExternalStore(model.subscribe, getSnapshot, getSnapshot);
 }
 
+const noop = () => {};
+const emptySubscribe = () => noop;
+const emptyCell = () => 0;
+
 /**
  * Subscribe to a single board byte via `subscribeSquare`. The component
  * receives the byte's current value (0 for empty, 1–12 for a piece) and
@@ -49,7 +53,7 @@ export function useBoardSlice<T>(model: BoardModel, selector: (snapshot: BoardSn
  */
 export function useSquareCell(model: BoardModel | null | undefined, index: SquareIndex): number {
   const subscribe = useCallback(
-    (listener: () => void) => (model ? model.subscribeSquare(index, listener) : () => {}),
+    (listener: () => void) => (model ? model.subscribeSquare(index, listener) : noop),
     [model, index],
   );
   const getSnapshot = useCallback((): number => {
@@ -57,5 +61,6 @@ export function useSquareCell(model: BoardModel | null | undefined, index: Squar
     const snap = model.getSnapshot();
     return snap.board[index] ?? 0;
   }, [model, index]);
-  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+  const read = model ? getSnapshot : emptyCell;
+  return useSyncExternalStore(model ? subscribe : emptySubscribe, read, read);
 }

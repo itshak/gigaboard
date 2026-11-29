@@ -10,11 +10,34 @@
  * layers inside the board container.
  */
 
-import { memo, type ReactNode, useMemo } from "react";
+import { memo, type ReactNode, useEffect, useMemo } from "react";
 import type { BoardCell, BoardModel, SquareIndex } from "../core/index.js";
 import { buildSquareOrder } from "../lib/geometry.js";
 import type { Orientation, SquareContext } from "../types.js";
 import { Square } from "./square.js";
+
+/** Singleton id used to dedupe the injected focus-ring style element. */
+const FOCUS_STYLE_ID = "gb-focus-ring-styles";
+
+/**
+ * Inject the keyboard-focus ring CSS once per document. SSR-safe
+ * (early-returns when there's no `document`). The rule uses
+ * `:focus-visible` so the ring only appears for genuine keyboard
+ * navigation — page-load hydration, programmatic focus without prior
+ * keyboard activity, and pointer clicks all keep it hidden.
+ */
+function injectFocusRingStyles(): void {
+  if (typeof document === "undefined") return;
+  if (document.getElementById(FOCUS_STYLE_ID) !== null) return;
+  const style = document.createElement("style");
+  style.id = FOCUS_STYLE_ID;
+  style.textContent = `
+[data-gb-square]:focus-visible {
+  box-shadow: inset 0 0 0 3px rgba(255, 206, 76, 0.95);
+}
+`;
+  document.head.appendChild(style);
+}
 
 /** Props for {@link BoardGrid}. */
 export interface BoardGridProps {
@@ -63,6 +86,7 @@ export const BoardGrid = memo(function BoardGrid({
   getSquareAriaLabel,
   onSquareFocus,
 }: BoardGridProps) {
+  useEffect(injectFocusRingStyles, []);
   const squares = useMemo(() => buildSquareOrder(orientation), [orientation]);
 
   return (
