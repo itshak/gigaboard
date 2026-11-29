@@ -71,3 +71,8 @@
 - [x] Review GigaChess v0.6.0 source: legalRepetitionEp checks at most two adjacent pawn origins and calls isLegal; insufficient-material predicate rejects any pawn, rook or queen. Reuse these exact guards in adapter instead of full EP move generation and material analysis on ordinary positions.
 - [x] Add differential EP edge/pin/two-candidate tests and terminal state fixtures; benchmark canonical FEN reads after load and repeated opening terminal-state queries.
 - [ ] Verify identical adapter semantics and measure paired core/browser workloads; retain original size limit.
+
+- [x] PR21 all checks pass. Subscribed global+square move/undo paired 1.09/1.00/1.37x; isolated grid 1.04/1.21/0.68x normal, 1.15/1.18/0.83x throttled. Keep independent pending repeat; no blanket win claim.
+- [x] PR22 479 tests pass on both runtimes; visual/FeelLab pass. EP normalization 1.65/1.58/1.67x impossible, 1.19/1.19/1.25x legal; opening terminal-state query 1.29/1.23/1.30x. Size exceeds 28 KB by 70 B.
+- [x] Simplify cursor setup: no subscription when drag disabled; set invariant premove attribute once per effect, clean captured DOM node on cleanup. Reuse cursor transition test from PR19. Remove redundant pass UCI normalization from controlled transition parser (regex already rejects pass and invalid inputs).
+- [ ] Repeat paired engine/browser benchmarks and require size gate without raising limit.

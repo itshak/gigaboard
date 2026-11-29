@@ -200,7 +200,7 @@ jobs:
           # Both revisions use identical benchmark code and workload.
           # Alternate the version order between operating systems to reduce
           # systematic warm-run advantage.
-          if [ "${{ runner.os }}" = "Windows" ]; then versions="after before"; else versions="before after"; fi
+          if [ "${{ runner.os }}" = "Windows" ]; then versions="before after"; else versions="after before"; fi
           for version in $versions; do
             if [ "$version" = "before" ]; then root="_previous"; else root="."; fi
             (

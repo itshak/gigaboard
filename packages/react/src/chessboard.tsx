@@ -38,7 +38,6 @@ import {
   type BoardCell,
   colorOf,
   isEmptyCell,
-  isNullMoveUci,
   type PieceType,
   pieceTypeOf,
   type SquareIndex,
@@ -91,16 +90,6 @@ const ILLEGAL_FLASH_HOLD_MS = 320;
 
 const UCI_TRANSITION_RE = /^([a-h][1-8])([a-h][1-8])([nbrq])?$/i;
 
-/**
- * A pass is spelled `"0000"` in UCI. It never matches {@link UCI_TRANSITION_RE}
- * — there is no square to glide between — so the transition contributes no
- * square animations and no feedback descriptor. Recognised explicitly rather
- * than left to fall through on the regex miss, so the intent is pinned.
- */
-function isNullTransition(transition: PositionTransition): boolean {
-  return isNullMoveUci(transition.uci);
-}
-
 interface SquareTransition {
   readonly from: string;
   readonly to: string;
@@ -130,8 +119,7 @@ function castleRookTransition(from: string, to: string): SquareTransition | null
 }
 
 function transitionSquares(transition: PositionTransition): SquareTransition[] {
-  // A pass moves nothing: no square animations.
-  if (isNullTransition(transition)) return [];
+  // The coordinate-only regex rejects pass UCI ("0000").
   const parsed = UCI_TRANSITION_RE.exec(transition.uci.trim().toLowerCase());
   if (parsed === null) return [];
 
@@ -147,17 +135,12 @@ function transitionSquares(transition: PositionTransition): SquareTransition[] {
 }
 
 function parseTransitionMove(transition: PositionTransition): ParsedTransitionMove | null {
-  // A pass has no from/to; reporting `null` keeps it out of capture /
-  // promotion / castle classification.
-  if (isNullTransition(transition)) return null;
+  // A pass has no from/to and does not match the coordinate regex.
   const parsed = UCI_TRANSITION_RE.exec(transition.uci.trim().toLowerCase());
   if (parsed === null) return null;
-  const from = parsed[1];
-  const to = parsed[2];
-  if (from === undefined || to === undefined) return null;
   return {
-    from: squareOf(from)!,
-    to: squareOf(to)!,
+    from: squareOf(parsed[1]!)!,
+    to: squareOf(parsed[2]!)!,
     promotion: parsed[3] ?? null,
   };
 }
