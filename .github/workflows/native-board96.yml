@@ -1,7 +1,7 @@
 name: GigaBoard native Board96 integration
 on:
   push:
-    branches: [feat/native-board96-adapter]
+    branches: [perf/gigachess-070-release]
   workflow_dispatch:
 permissions:
   contents: read
@@ -18,29 +18,14 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/checkout@v4
-        with:
-          repository: itshak/gigachess
-          ref: 8af790a5920050d2ad8342b1bf77d844fa0088be
-          path: tmp/gigachess
-          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 24
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: '1.3.10'
-      - name: Build pinned unpublished GigaChess package
-        run: |
-          cd tmp/gigachess
-          npm ci
-          npm run build
-          npm pack
-      - name: Install workspace and override registry dependency with candidate tarball
-        run: |
-          bun install --frozen-lockfile
-          cd packages/react
-          bun add --exact ../../tmp/gigachess/gigachess-0.7.0.tgz
+      - name: Install released GigaChess 0.7.0 from workspace lock
+        run: bun install --frozen-lockfile
       - name: Build and typecheck React adapter
         run: |
           cd packages/react
@@ -49,15 +34,3 @@ jobs:
       - name: Full GigaBoard tests
         working-directory: packages/react
         run: bun run test
-      - name: Core and render benchmarks against the pinned candidate
-        working-directory: apps/benchmarks
-        run: bun run bench
-      - name: Model microbenchmarks
-        working-directory: apps/benchmarks
-        run: node scripts/bench-model.mjs
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: board96-gigaboard-bench-${{ matrix.os }}
-          path: apps/benchmarks/bench-results/
-          if-no-files-found: warn

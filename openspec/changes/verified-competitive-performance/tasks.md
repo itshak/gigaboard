@@ -95,3 +95,7 @@
 - [x] PR26 def9ba4 unit tests both runtimes, typecheck, size, visual, FeelLab, 12 performance jobs green; CI lint fails only formatting in exhaustive test. Pawn move+undo 2.22/2.56/2.39x, knight 2.16/2.93/2.40x, illegal e2e5 9.44/10.97/7.65x, wrong-turn 22.27/14.27/63.16x. Model make+undo 1.15/1.19/1.31x. Fix exact formatter mismatch in consolidation.
 - [x] New candidate: retain PR24 core/listeners and PR22 highlights/cursor, include PR25 lazy diff and PR26 targeted validation. Restore PR22 image renderer (PR23 gains did not translate into reliable combined browser win). This is a selection experiment, not a claim that renderer caused all regressions.
 - [ ] Counterbalanced validation against 40ff3d9, full competitor results, all gates including original 28 KB budget. Reject regressions or isolate before release.
+
+- [x] Reuse preliminary native Board96 migration (5d48aa4) from the other development branch; verify published 0.7.0 tarball declarations and registry integrity. Pin exact released package in dependency and lock. Remove unpublished package override.
+- [x] Counterbalanced comparison of published 0.7.0 integration against exact 0.6.0 consolidation ee5b095 on Linux/Windows/macOS, identical workloads and full competitor suite. Baseline is performance reference, not green release.
+- [ ] Verify full released-package tests, original size budget and paired performance; resolve any strict FEN migration or API regressions before selecting release.
