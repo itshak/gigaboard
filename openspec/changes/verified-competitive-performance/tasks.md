@@ -80,3 +80,7 @@
 - [x] b99e981: 480 tests pass, visual and FeelLab pass; 13 B over budget. Reversed A/B confirms impossible EP 1.64/1.52/1.56x, legal EP 1.15/1.30/1.09x, game-over 1.33/1.26/2.56x. Browser results mixed; no universal win claim.
 - [x] Consolidate engine load/reset, use cached Board.inCheck to select mate or stalemate predicate. Preserve failure atomicity, starting-position reset and exact repetition checks.
 - [ ] Verify latest revision against original size budget and differential tests.
+
+- [x] b5bef08 size 28,047 B (+34 B relative to b99e981); reject the latest engine load/terminal consolidation, restore verified b99e981 adapter.
+- [x] Reduce check highlight to one checked-king-square selector and one component; retain no board scan outside check, preserve position/turn/orientation and check removal. Test consecutive checked FENs, same placement and reset.
+- [ ] Verify size and benchmark paired revision. PR23 image-only experiment remains separately queued.
