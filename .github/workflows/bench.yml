@@ -151,11 +151,11 @@ jobs:
           if-no-files-found: warn
           retention-days: 90
 
-  # Temporary paired experiment: compare engine query fast paths against
+  # Temporary paired experiment: compare targeted move validation against
   # the preceding verified branch on the same runner.
   render-ab:
-    if: github.event_name == 'pull_request' && github.head_ref == 'perf/engine-query-fast-paths'
-    name: Engine query fast paths paired experiment (${{ matrix.os }})
+    if: github.event_name == 'pull_request' && github.head_ref == 'perf/targeted-move-validation'
+    name: Targeted move validation paired experiment (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
@@ -166,7 +166,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
         with:
-          ref: 40ff3d9646629f7fb82e158ee4f0aa97618c8e30
+          ref: 217e42c9fb1de593e045a745e901b609304a633d
           path: _previous
       - uses: oven-sh/setup-bun@v2
         with:

@@ -140,25 +140,43 @@ export function createGigachessAdapter(fen?: string): EngineAdapter {
       to > 63
     )
       return null;
-    // Native moves use the king-to-rook encoding. Accept the ordinary
-    // king landing squares too, but only for a king on e1/e8.
-    let target: number = to;
-    if ((from === 4 || from === 60) && board.roleAt(from) === 5) {
-      if (to === from + 2) target = from + 3;
-      if (to === from - 2) target = from - 4;
-    }
+    const role = board.roleAt(from);
+    if (role === undefined || board.colorAt(from) !== board.turn || from === to) return null;
     const requestedPromotion =
-      promotion !== undefined && promotion >= 1 && promotion <= 4 ? promotion : 4; // preserve the façade's queen default
-    const moves = board.legalMoves(legalMoveScratch);
+      promotion !== undefined && promotion >= 1 && promotion <= 4 ? promotion : 4;
     let selected: PackedMove | null = null;
-    for (const word of moves) {
-      if ((word & 63) !== from || ((word >>> 6) & 63) !== target) continue;
-      const promo = word >>> 12;
-      if (promo !== 0 && promo !== requestedPromotion) continue;
-      selected = word as PackedMove;
-      break;
+    if (role !== 5) {
+      // The pinned GigaChess version checks a single non-king origin with
+      // its singlePieceContext. Keep the full generator for king moves
+      // and castling, whose canonical rook targets need extra handling.
+      const promo =
+        role === 0 && to >> 3 === (board.turn === 0 ? 7 : 0) ? requestedPromotion : 0;
+      const promotedRole = promoRole(promo);
+      if (promo !== 0 && promotedRole === undefined) return null;
+      if (
+        !isLegal(board.pos, {
+          from,
+          to,
+          ...(promotedRole !== undefined ? { promotion: promotedRole } : {}),
+        })
+      )
+        return null;
+      selected = (from | (to << 6) | (promo << 12)) as PackedMove;
+    } else {
+      // Native king moves use the king-to-rook encoding for castling.
+      let target: number = to;
+      if (from === 4 || from === 60) {
+        if (to === from + 2) target = from + 3;
+        if (to === from - 2) target = from - 4;
+      }
+      for (const word of board.legalMoves(legalMoveScratch)) {
+        if ((word & 63) === from && ((word >>> 6) & 63) === target) {
+          selected = word as PackedMove;
+          break;
+        }
+      }
+      if (selected === null) return null;
     }
-    if (selected === null) return null;
     if (repetitionHistory.length === 0) repetitionHistory.push(board.toPosition());
     const undo = board.makeMove(selected);
     plyStack.push({ word: selected, undo });

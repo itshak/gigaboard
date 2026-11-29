@@ -84,3 +84,8 @@
 - [x] b5bef08 size 28,047 B (+34 B relative to b99e981); reject the latest engine load/terminal consolidation, restore verified b99e981 adapter.
 - [x] Reduce check highlight to one checked-king-square selector and one component; retain no board scan outside check, preserve position/turn/orientation and check removal. Test consecutive checked FENs, same placement and reset.
 - [ ] Verify size and benchmark paired revision. PR23 image-only experiment remains separately queued.
+
+- [x] PR24 and PR25 size, visual and FeelLab checks pass; full CI and performance pending. Do not stack new work on pending candidates.
+- [x] Independent targeted move validation on green 217e42c: validate non-king moves via GigaChess v0.6.0 isLegal single-piece context instead of generating all moves; reject wrong-turn/empty origins, preserve default promotion and canonical king/castling path.
+- [x] Exhaustively compare all 4096 origin/destination pairs per tactical fixture with full generator, verify reverse replay/FEN/hash and existing explicit promotions; add direct adapter legal/rejected move benchmarks.
+- [ ] Require differential correctness, size and paired three-platform results before selection.

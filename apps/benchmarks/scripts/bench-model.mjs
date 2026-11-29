@@ -56,6 +56,20 @@ results.push(measure("game-over query opening position", () => {
   if (probe.isGameOver()) throw new Error("Unexpected terminal position");
 }, Math.min(N, 20000)));
 probe.dispose();
+const moveProbe = createGigachessAdapter();
+results.push(measure("adapter legal pawn move + undo", () => {
+  if (moveProbe.makeMove(12, 28) === null || moveProbe.undo() === null) throw new Error("Move failed");
+}, Math.min(N, 20000)));
+results.push(measure("adapter legal knight move + undo", () => {
+  if (moveProbe.makeMove(6, 21) === null || moveProbe.undo() === null) throw new Error("Move failed");
+}, Math.min(N, 20000)));
+results.push(measure("adapter rejected own-piece move", () => {
+  if (moveProbe.makeMove(12, 36) !== null) throw new Error("Illegal move accepted");
+}, Math.min(N, 20000)));
+results.push(measure("adapter rejected wrong-turn move", () => {
+  if (moveProbe.makeMove(52, 36) !== null) throw new Error("Wrong-turn move accepted");
+}, Math.min(N, 20000)));
+moveProbe.dispose();
 if (!checksum) throw new Error("Benchmark did no work");
 model.dispose();
 const report = { node: process.version, os: platform(), arch: arch(), release: release(), cpu: cpus()[0]?.model, checksum, results };
