@@ -39,10 +39,13 @@ jobs:
       - name: Install workspace and override registry dependency with candidate tarball
         run: |
           bun install --frozen-lockfile
-          bun --cwd packages/react add --exact ../../tmp/gigachess/gigachess-0.7.0.tgz
+          cd packages/react
+          bun add --exact ../../tmp/gigachess/gigachess-0.7.0.tgz
       - name: Build and typecheck React adapter
         run: |
-          bun --cwd packages/react run typecheck
-          bun --cwd packages/react run build
+          cd packages/react
+          bun run typecheck
+          bun run build
       - name: Full GigaBoard tests
-        run: bun --cwd packages/react run test
+        working-directory: packages/react
+        run: bun run test
