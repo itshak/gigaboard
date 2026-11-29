@@ -9,7 +9,7 @@ import {
   pieceLabel,
 } from "../pieces/create-image-piece-set.js";
 import type { Orientation, PieceRenderer } from "../types.js";
-import { algebraicOf, gridCoord, PieceLayer, pieceFilter, SLOT_BASE_STYLE } from "./piece-layer.js";
+import { algebraicOf, PieceLayer, pieceFilter, SLOT_BASE_STYLE } from "./piece-layer.js";
 
 interface Props {
   readonly model: BoardModel;
@@ -50,6 +50,11 @@ function ImageNodes({ model, orientation, urls, animated }: Props) {
     if (root === null) return;
     const slots = new Array<Slot | undefined>(64);
     let previous: Uint8Array | undefined;
+    const mask = orientation === "white" ? 56 : 7;
+    // Scratch arrays belong to this subscription; no allocation on ordinary
+    // commits. sync never calls back into the model.
+    const spare: Slot[] = [];
+    const missing: number[] = [];
 
     const allocate = (cell: number): Slot => {
       const node = root.ownerDocument.createElement("div");
@@ -81,12 +86,11 @@ function ImageNodes({ model, orientation, urls, animated }: Props) {
       // First reserve unchanged pieces, then match removed nodes by role.
       // Matching is by visual piece identity. Cancel stale glides before
       // moving a reused node; the existing runner animates exact descriptors.
-      const spare: Slot[] = [];
-      const missing: number[] = [];
+      spare.length = missing.length = 0;
       for (let i = 0; i < 64; i++) {
         const cell = board[i] ?? 0;
         const old = slots[i];
-        if (old?.cell === cell) continue;
+        if ((old?.cell ?? 0) === cell) continue;
         if (old !== undefined) {
           spare.push(old);
           slots[i] = undefined;
@@ -98,7 +102,9 @@ function ImageNodes({ model, orientation, urls, animated }: Props) {
         const found = spare.findIndex((slot) => slot.cell === cell);
         const slot = found === -1 ? allocate(cell) : spare.splice(found, 1)[0]!;
         const index = i as SquareIndex;
-        const { col, row } = gridCoord(index, orientation);
+        const display = i ^ mask;
+        const x = (display & 7) * 100;
+        const y = (display >> 3) * 100;
         // A drag may have dimmed the source; the new destination must
         // be fully visible even during an external position update.
         if (slot.node.style.opacity) slot.node.style.opacity = "";
@@ -107,14 +113,15 @@ function ImageNodes({ model, orientation, urls, animated }: Props) {
           cancelAnimations(slot.node);
           // Independent translate establishes the final position; WAAPI
           // transform keyframes add the existing source-to-target glide.
-          slot.node.style.translate = `${(col - 1) * 100}% ${(row - 1) * 100}%`;
+          slot.node.style.translate = `${x}% ${y}%`;
         } else {
-          slot.node.style.transform = `translate(${(col - 1) * 100}%, ${(row - 1) * 100}%)`;
+          slot.node.style.transform = `translate(${x}%, ${y}%)`;
         }
         slots[i] = slot;
         if (slot.node.parentNode !== root) root.appendChild(slot.node);
       }
       for (const slot of spare) slot.node.remove();
+      spare.length = 0;
     };
     const unsubscribe = model.subscribe(sync);
     sync();

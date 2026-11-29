@@ -49,3 +49,7 @@
 - [x] Transform positioning e39fa55: all companion checks passed; 27.92 KB. Paired eight-board gains 1.34/1.13/1.68x Linux/Windows/macOS and 1.49/1.18/1.59x throttled; controlled position gains 1.18/1.17/1.37x. Mac API unthrottled 0.58x requires repeat. Retain as provisional baseline.
 - [x] Experiment with persistent nodes for animated read-only images using independent CSS translate and existing WAAPI transforms; cancel prior glide when a node moves, and discard stale scheduled controlled glides.
 - [ ] Paired animation benchmark against e39fa55, repeat normal and throttled workloads; verify cancellation, geometry and 28 KB budget.
+
+- [x] d97de69: all 473 Bun/Node tests, visual and FeelLab pass; 26 B gzip overage. Paired animation processing 1.25/1.06/0.97x and throttled 1.29/0.97/1.30x; interactive negative outliers despite unchanged animated interaction path. Do not accept yet.
+- [x] Simplify signed FLIP displacement, avoid coordinate object allocation, skip empty unchanged squares and reuse per-subscription scratch arrays. Repeat paired workloads with reversed order to check order effects.
+- [ ] Recheck size limit, regression tests and paired results; retain only reproducible gains.

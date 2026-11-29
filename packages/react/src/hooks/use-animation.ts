@@ -50,17 +50,10 @@ export function deltaFromTo(
   squareSize: number,
   orientation: Orientation,
 ): { dx: number; dy: number } {
-  const fromFile = from & 7;
-  const fromRank = from >> 3;
-  const toFile = to & 7;
-  const toRank = to >> 3;
-  const fromCol = orientation === "white" ? fromFile : 7 - fromFile;
-  const fromRow = orientation === "white" ? 7 - fromRank : fromRank;
-  const toCol = orientation === "white" ? toFile : 7 - toFile;
-  const toRow = orientation === "white" ? 7 - toRank : toRank;
+  const step = orientation === "white" ? squareSize : -squareSize;
   return {
-    dx: (fromCol - toCol) * squareSize,
-    dy: (fromRow - toRow) * squareSize,
+    dx: ((from & 7) - (to & 7)) * step,
+    dy: ((to >> 3) - (from >> 3)) * step,
   };
 }
 
