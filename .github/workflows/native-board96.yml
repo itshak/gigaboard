@@ -21,7 +21,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: itshak/gigachess
-          ref: e83d1697e3de51458e58576d1bf6bab01b8b047c
+          ref: 8af790a5920050d2ad8342b1bf77d844fa0088be
           path: tmp/gigachess
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -49,3 +49,15 @@ jobs:
       - name: Full GigaBoard tests
         working-directory: packages/react
         run: bun run test
+      - name: Core and render benchmarks against the pinned candidate
+        working-directory: apps/benchmarks
+        run: bun run bench
+      - name: Model microbenchmarks
+        working-directory: apps/benchmarks
+        run: node scripts/bench-model.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: board96-gigaboard-bench-${{ matrix.os }}
+          path: apps/benchmarks/bench-results/
+          if-no-files-found: warn
