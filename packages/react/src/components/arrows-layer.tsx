@@ -95,6 +95,8 @@ export interface ArrowsLayerProps {
    * Default `false` (the top layer).
    */
   readonly below?: boolean;
+  /** Whether the top layer can receive interactive gesture previews. */
+  readonly previewEnabled?: boolean;
 }
 
 /* ============================================================ geometry */
@@ -254,6 +256,14 @@ function redraw(
   orientation: Orientation,
   palette: ResolvedArrowPalette | undefined,
 ): void {
+  // Empty overlays retain their DOM paint order, but do not allocate a
+  // full-size DPR-scaled bitmap or force a layout read. Resetting the
+  // backing store also clears pixels after the last arrow disappears.
+  if (preview === null && !arrows.some((arrow) => arrow.label?.background === undefined)) {
+    if (canvas.width !== 0) canvas.width = 0;
+    if (canvas.height !== 0) canvas.height = 0;
+    return;
+  }
   const ctx = canvas.getContext("2d");
   if (ctx === null) return;
   const dpr = typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1;
@@ -643,7 +653,7 @@ function renderIntegratedHead(
 
 export const ArrowsLayer = memo(
   forwardRef<ArrowsLayerHandle, ArrowsLayerProps>(function ArrowsLayer(
-    { model, orientation, palette, below = false },
+    { model, orientation, palette, below = false, previewEnabled = true },
     handle,
   ) {
     const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -681,23 +691,29 @@ export const ArrowsLayer = memo(
       [arrows, orientation, palette, below],
     );
 
+    // Keep the observer stable during streamed engine-arrow updates.
+    const paintRef = useRef<() => void>(() => {});
     useLayoutEffect(() => {
-      const canvas = canvasRef.current;
-      if (canvas === null) return;
-      redraw(canvas, arrows, previewRef.current, orientation, palette);
+      paintRef.current = () => {
+        const canvas = canvasRef.current;
+        if (canvas !== null) redraw(canvas, arrows, previewRef.current, orientation, palette);
+      };
+      paintRef.current();
     }, [arrows, orientation, palette]);
 
+    const observeResize =
+      (!below && previewEnabled) || arrows.some((arrow) => arrow.label?.background === undefined);
+
     useEffect(() => {
+      if (!observeResize) return;
       const canvas = canvasRef.current;
       if (canvas === null) return;
       const parent = canvas.parentElement;
       if (parent === null || typeof ResizeObserver === "undefined") return;
-      const observer = new ResizeObserver(() => {
-        redraw(canvas, arrows, previewRef.current, orientation, palette);
-      });
+      const observer = new ResizeObserver(() => paintRef.current());
       observer.observe(parent);
       return () => observer.disconnect();
-    }, [arrows, orientation, palette]);
+    }, [observeResize]);
 
     const layerZIndex = below ? undefined : 15;
 
@@ -705,6 +721,8 @@ export const ArrowsLayer = memo(
       <>
         <canvas
           ref={canvasRef}
+          width={0}
+          height={0}
           data-layer={below ? "arrows-below" : "arrows"}
           style={{
             position: "absolute",

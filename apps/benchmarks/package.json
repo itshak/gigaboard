@@ -22,8 +22,13 @@
     "feel:optimize": "playwright test --config ./playwright.feel.config.ts --project=chromium-feel --grep @optimize && node ./feel/summarize-optimization.mjs"
   },
   "dependencies": {
+    "@kibitzo/lightsquare": "0.1.8",
+    "@ultrachess/core": "1.1.3",
+    "@ultrachess/react": "1.2.3",
     "chess.js": "^1.4.0",
     "chessground": "^9.2.0",
+    "chessiro-canvas": "0.1.49",
+    "cm-chessboard": "8.15.8",
     "gigaboard": "workspace:*",
     "react": "^19.0.0",
     "react-chessboard": "^5.10.0",

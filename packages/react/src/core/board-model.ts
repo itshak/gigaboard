@@ -204,7 +204,7 @@ export interface BoardModel {
   readonly drag: DragController;
   /** Statistics view of the legal-move cache (for benchmarks). */
   readonly legalMoveCache: LegalMoveIndex;
-  /** The underlying engine adapter, for escape-hatch callers. */
+  /** The underlying engine adapter for queries. Mutating it directly bypasses model state; use model actions for mutations. */
   readonly engine: EngineAdapter;
   /**
    * The animation descriptors produced by the most recent commit. Empty on
@@ -243,11 +243,6 @@ export function createBoardModel(
 
   const stageBuffer = new Uint8Array(64);
 
-  const readBoardCopy = (): Uint8Array => {
-    engine.readBoard(stageBuffer);
-    return new Uint8Array(stageBuffer);
-  };
-
   /**
    * `true` when the piece currently on `sq` is a king (either color).
    * Used to gate castling-target normalization: any other piece sliding
@@ -259,13 +254,22 @@ export function createBoardModel(
     return cell === BOARD_CELL_WK || cell === BOARD_CELL_BK;
   };
 
-  const computeLegalTargets = (fromBoard: Uint8Array): ReadonlySet<SquareIndex> => {
+  // Only potential castling inputs need a board read to distinguish a
+  // king from a rook/queen on its starting square.
+  const resolveMoveTarget = (from: SquareIndex, to: SquareIndex): SquareIndex => {
+    const candidate = normalizeCastlingTarget(from, to, true);
+    return candidate !== to && isKingOn(from) ? candidate : to;
+  };
+
+  const computeLegalTargets = (
+    fromBoard: Uint8Array,
+    hash: BoardSnapshot["hash"],
+  ): ReadonlySet<SquareIndex> => {
     if (selected === null) return EMPTY_SET;
     const pieceOnSquare = fromBoard[selected];
     // No piece there → no targets (avoids a WASM call).
     if (pieceOnSquare === 0 || pieceOnSquare === undefined) return EMPTY_SET;
 
-    const hash = engine.hash();
     let tos = legalMoveIndex.get(hash, selected);
     if (tos === undefined) {
       const moves = engine.legalMoves(selected);
@@ -300,12 +304,16 @@ export function createBoardModel(
   };
 
   const buildSnapshot = (): BoardSnapshot => {
-    const board = readBoardCopy();
-    const legalTargets = computeLegalTargets(board);
+    // Each position owns its buffer. Let the adapter fill it directly
+    // instead of copying via the scratch buffer used by king queries.
+    const board = new Uint8Array(64);
+    engine.readBoard(board);
+    const hash = engine.hash();
+    const legalTargets = computeLegalTargets(board, hash);
     const snap: BoardSnapshot = {
       board,
       turn: engine.turn(),
-      hash: engine.hash(),
+      hash,
       lastMove,
       selected,
       legalTargets,
@@ -332,6 +340,24 @@ export function createBoardModel(
     store.commit(next);
   };
 
+  // Metadata-only actions do not change the engine position. Reuse the
+  // immutable position data and unchanged target set instead of reading 64
+  // squares, checking game-over and planning an empty animation on every
+  // selection, arrow or premove update. Engine mutations belong to the model.
+  const commitMetadata = (): void => {
+    const prev = store.getSnapshot();
+    const next: BoardSnapshot = {
+      ...prev,
+      selected,
+      legalTargets:
+        selected === prev.selected ? prev.legalTargets : computeLegalTargets(prev.board, prev.hash),
+      arrows: arrowModel.arrows,
+      premoves: premoveBuffer.all,
+    };
+    lastAnimations = [];
+    store.commit(freezeSnapshots ? Object.freeze(next) : next);
+  };
+
   const tryApplyPremoves = (): PackedMove | null => {
     let last: PackedMove | null = null;
     while (premoveBuffer.length > 0) {
@@ -353,7 +379,7 @@ export function createBoardModel(
   const selectSquare = (index: SquareIndex | null): void => {
     if (selected === index) return;
     selected = index;
-    commitWith(null);
+    commitMetadata();
   };
 
   const tryMove = (
@@ -361,7 +387,7 @@ export function createBoardModel(
     to: SquareIndex,
     promotion?: PieceType,
   ): PackedMove | null => {
-    const resolvedTo = normalizeCastlingTarget(from, to, isKingOn(from));
+    const resolvedTo = resolveMoveTarget(from, to);
     let m = engine.makeMove(from, resolvedTo, promotion);
     if (m === null && resolvedTo !== to) {
       m = engine.makeMove(from, to, promotion);
@@ -522,7 +548,7 @@ export function createBoardModel(
       return;
     }
     arrowModel.setManaged(managedArrows);
-    if (arrowModel.lastChanged) commitWith(null);
+    if (arrowModel.lastChanged) commitMetadata();
   };
 
   const reset = (): void => {
@@ -538,7 +564,7 @@ export function createBoardModel(
   };
 
   const isLegal = (from: SquareIndex, to: SquareIndex, promotion?: PieceType): boolean => {
-    const resolvedTo = normalizeCastlingTarget(from, to, isKingOn(from));
+    const resolvedTo = resolveMoveTarget(from, to);
     const hash = engine.hash();
     const cached = legalMoveIndex.get(hash, from);
     if (cached !== undefined && promotion === undefined) {
@@ -577,16 +603,17 @@ export function createBoardModel(
     }
     if (tos.length === 0) return EMPTY_SET;
     const set = new Set<SquareIndex>();
+    const castleOrigin = (from === 4 || from === 60) && isKingOn(from);
     for (let i = 0; i < tos.length; i++) {
       const t = tos[i];
       if (t !== undefined) {
         set.add(t as SquareIndex);
         // Dual-input castling: add standard 2-square landing destination
         // when the canonical King-captures-Rook move is legal.
-        if (from === 4) {
+        if (castleOrigin && from === 4) {
           if (t === 7) set.add(6 as SquareIndex);
           else if (t === 0) set.add(2 as SquareIndex);
-        } else if (from === 60) {
+        } else if (castleOrigin && from === 60) {
           if (t === 63) set.add(62 as SquareIndex);
           else if (t === 56) set.add(58 as SquareIndex);
         }
@@ -597,45 +624,45 @@ export function createBoardModel(
 
   const addArrow = (arrow: Arrow): void => {
     arrowModel.add(arrow);
-    if (arrowModel.lastChanged) commitWith(null);
+    if (arrowModel.lastChanged) commitMetadata();
   };
   const removeArrow = (arrow: Arrow): void => {
     arrowModel.remove(arrow);
-    if (arrowModel.lastChanged) commitWith(null);
+    if (arrowModel.lastChanged) commitMetadata();
   };
   const toggleArrow = (arrow: Arrow): void => {
     arrowModel.toggle(arrow);
-    if (arrowModel.lastChanged) commitWith(null);
+    if (arrowModel.lastChanged) commitMetadata();
   };
   const clearArrows = (): void => {
     arrowModel.clear();
-    if (arrowModel.lastChanged) commitWith(null);
+    if (arrowModel.lastChanged) commitMetadata();
   };
   const clearUserArrows = (): void => {
     arrowModel.clearUser();
-    if (arrowModel.lastChanged) commitWith(null);
+    if (arrowModel.lastChanged) commitMetadata();
   };
   const clearManagedArrows = (): void => {
     arrowModel.clearManaged();
-    if (arrowModel.lastChanged) commitWith(null);
+    if (arrowModel.lastChanged) commitMetadata();
   };
   const setArrows = (arrows: readonly Arrow[]): void => {
     arrowModel.setAll(arrows);
-    if (arrowModel.lastChanged) commitWith(null);
+    if (arrowModel.lastChanged) commitMetadata();
   };
   const setManagedArrows = (arrows: readonly Arrow[]): void => {
     arrowModel.setManaged(arrows);
-    if (arrowModel.lastChanged) commitWith(null);
+    if (arrowModel.lastChanged) commitMetadata();
   };
 
   const queuePremove = (premove: Premove): void => {
     premoveBuffer.push(premove);
-    commitWith(null);
+    commitMetadata();
   };
   const clearPremoves = (): void => {
     if (premoveBuffer.length === 0) return;
     premoveBuffer.clear();
-    commitWith(null);
+    commitMetadata();
   };
 
   const dispose = (): void => {

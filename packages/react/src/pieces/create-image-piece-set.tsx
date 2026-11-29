@@ -63,7 +63,7 @@ export const BOARD_CELL_KEY = Object.freeze({
 } as const);
 
 /** Readable piece-name for `aria-label`, derived from a board cell. */
-function pieceLabel(cell: number): string {
+export function pieceLabel(cell: number): string {
   if (cell <= 0 || cell > 12) return "";
   const color = cell > 6 ? "black" : "white";
   const type = (cell - 1) % 6;
@@ -76,13 +76,21 @@ function pieceLabel(cell: number): string {
  * shallow-equality checks short-circuit and we don't allocate a fresh
  * object on every render.
  */
-const PIECE_IMG_STYLE = Object.freeze({
+export const PIECE_IMG_STYLE = Object.freeze({
   display: "block",
   width: "100%",
   height: "100%",
   pointerEvents: "none",
   userSelect: "none",
 } as const);
+
+// Shared across package entry points, including separately imported piece sets.
+const IMAGE_SET = Symbol.for("gigaboard.internal.image-piece-set.v1");
+
+export function imagePieceUrls(renderer: unknown): PieceUrlTable | undefined {
+  if (typeof renderer !== "function") return undefined;
+  return (renderer as { [IMAGE_SET]?: PieceUrlTable })[IMAGE_SET];
+}
 
 /**
  * Build a {@link PieceRenderer} backed by a URL table. The returned
@@ -107,9 +115,11 @@ export function createImagePieceSet(urls: PieceUrlTable): PieceRenderer {
     if (url === undefined) continue;
     pool[cell] = <img src={url} alt={pieceLabel(cell)} draggable={false} style={PIECE_IMG_STYLE} />;
   }
-  return function ImagePieceSet({ cell }: { readonly cell: number }) {
+  function ImagePieceSet({ cell }: { readonly cell: number }) {
     return pool[cell] ?? null;
-  };
+  }
+  Object.defineProperty(ImagePieceSet, IMAGE_SET, { value: Object.freeze({ ...urls }) });
+  return ImagePieceSet;
 }
 
 /**
