@@ -98,6 +98,7 @@ jobs:
       # Release" step on tag pushes (checkout only needs read).
       id-token: write
       contents: write
+      actions: read
     steps:
       - uses: actions/checkout@v4
         with:
@@ -136,6 +137,22 @@ jobs:
 
       - name: Size budget
         run: bun run turbo size
+
+      # The 1.8.0 release is based on the exact correctness-tested
+      # Board96 candidate. Its remaining performance jobs must succeed
+      # before any registry write, including on a manual retry.
+      - name: Verify Board96 release performance evidence
+        timeout-minutes: 45
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [[ "$(jq -r .version packages/react/package.json)" != "1.8.0" ]]; then
+            exit 0
+          fi
+          run=46301819822
+          test "$(gh run view "$run" --json headSha --jq .headSha)" = "464a130339a72dc3d4d542f1646610897b0bf7d2"
+          gh run watch "$run" --exit-status --interval 20
 
       # Determine which package directories to publish.
       #
