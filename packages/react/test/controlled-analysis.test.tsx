@@ -89,6 +89,40 @@ describe("controlled analysis board", () => {
     }
   });
 
+  it("does not request lazy animation descriptors for silent non-animated controlled updates", async () => {
+    const model = await makeBoardModel();
+    const animation = { durationMs: 0 };
+    const descriptors = vi.spyOn(model, "lastAnimations", "get");
+    try {
+      const { rerender } = render(
+        <Chessboard
+          game={model}
+          positionFen={model.engine.fen()}
+          animation={animation}
+          sound={false}
+        />,
+      );
+      descriptors.mockClear();
+      rerender(
+        <Chessboard game={model} positionFen={AFTER_E4_FEN} animation={animation} sound={false} />,
+      );
+      rerender(
+        <Chessboard
+          game={model}
+          positionFen={AFTER_E4_FEN}
+          animation={animation}
+          sound={false}
+          managedArrows={[]}
+        />,
+      );
+      expect(model.engine.fen()).toBe(AFTER_E4_FEN);
+      expect(descriptors).not.toHaveBeenCalled();
+    } finally {
+      descriptors.mockRestore();
+      model.dispose();
+    }
+  });
+
   it("does not re-run the controlled sync for stable props during parent churn", async () => {
     const model = await makeBoardModel();
     const managedArrows = [makeArrow(E2, E4, "green")];

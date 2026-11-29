@@ -99,3 +99,7 @@
 - [x] Reuse preliminary native Board96 migration (5d48aa4) from the other development branch; verify published 0.7.0 tarball declarations and registry integrity. Pin exact released package in dependency and lock. Remove unpublished package override.
 - [x] Counterbalanced comparison of published 0.7.0 integration against exact 0.6.0 consolidation ee5b095 on Linux/Windows/macOS, identical workloads and full competitor suite. Baseline is performance reference, not green release.
 - [ ] Verify full released-package tests, original size budget and paired performance; resolve any strict FEN migration or API regressions before selecting release.
+
+- [x] Released 0.7.0 PR28: 488 tests pass on both runtimes, typecheck, visual, FeelLab and 27.77 kB size pass. ABBA results documented in docs/native-board96-migration.md. Lint import ordering only failure.
+- [x] Fix import ordering and refine native castling normalization (avoid role/color checks on ordinary moves), terminal draw short-circuit, EP FEN normalization without split/join. Avoid materializing lazy descriptors for silent confirmations and disabled animations while preserving drag-skip and capture-feedback semantics.
+- [ ] Re-run CI and paired 0.6.0 comparison; verify descriptor-read avoidance test and existing sound/castling fixtures. Do not claim gains for latest changes until measured.

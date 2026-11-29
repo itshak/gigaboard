@@ -1,9 +1,9 @@
 /** Direct native Board96 engine; no legacy Position copies or FEN conversion on moves. */
 import {
   Board,
-  Color as NativeColor,
   ensureMagicTablesLoaded,
   ensureZobristLoaded,
+  Color as NativeColor,
   zobristTablesLoaded,
 } from "gigachess";
 import type { EngineAdapter } from "../engine-adapter.js";
@@ -32,11 +32,14 @@ export function createGigachessAdapter(fen?: string): EngineAdapter {
   };
 
   const canonicalWord = (from: number, to: number, promo = 0): number => {
-    if (board.roleAt(from) === 5 && board.colorAt(from) === board.turn && !board.isChess960) {
-      if (from === 4 || from === 60) {
-        if (to === from + 2) to = from + 3;
-        if (to === from - 2) to = from - 4;
-      }
+    if (
+      (from === 4 || from === 60) &&
+      (to === from + 2 || to === from - 2) &&
+      board.roleAt(from) === 5 &&
+      board.colorAt(from) === board.turn &&
+      !board.isChess960
+    ) {
+      to = to > from ? from + 3 : from - 4;
     }
     return from | (to << 6) | (promo << 12);
   };
@@ -89,9 +92,9 @@ export function createGigachessAdapter(fen?: string): EngineAdapter {
     if (cachedFen !== undefined) return cachedFen;
     let value = board.toFen();
     if (board.epSquare !== null && !board.hasLegalEp()) {
-      const fields = value.split(" ");
-      fields[3] = "-";
-      value = fields.join(" ");
+      // The native FEN is canonical: the only space-delimited square
+      // field is en passant. Avoid allocating a six-element field array.
+      value = value.replace(/ [a-h][36] /, " - ");
     }
     cachedFen = value;
     return value;
@@ -120,9 +123,9 @@ export function createGigachessAdapter(fen?: string): EngineAdapter {
         : board.toSan(canonicalWord(word & 63, (word >>> 6) & 63, word >>> 12)),
     isGameOver: () => {
       if (
-        board.countLegalMoves() === 0 ||
+        board.isFiftyMoveDraw() ||
         board.isInsufficientMaterial() ||
-        board.isFiftyMoveDraw()
+        board.countLegalMoves() === 0
       )
         return true;
       if (repetition.length < 3) return false;

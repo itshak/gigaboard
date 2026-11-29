@@ -447,7 +447,13 @@ export function Chessboard(props: ChessboardProps) {
       // even when it is empty. Preserve the move descriptor BEFORE syncing
       // arrows, because syncPosition() replaces lastAnimations with a visual
       // board diff and loses capture/promotion semantics.
-      const confirmedAnimations = game.lastAnimations;
+      const confirmedAnimations =
+        soundOptions.enabled !== false &&
+        soundOptions.trigger === "position" &&
+        previousFeedbackFen !== null &&
+        previousFeedbackFen !== positionFen
+          ? game.lastAnimations
+          : null;
       lastControlledFeedbackFenRef.current = positionFen;
       if (managedArrows !== undefined) {
         syncPositionFen(
@@ -465,12 +471,7 @@ export function Chessboard(props: ChessboardProps) {
       // Controlled sound is emitted once after host confirmation, never at
       // speculative tryMove time. Repeated arrow/visual renders have the
       // same positionFen and therefore cannot replay the cue.
-      if (
-        soundOptions.enabled !== false &&
-        soundOptions.trigger === "position" &&
-        previousFeedbackFen !== null &&
-        previousFeedbackFen !== positionFen
-      ) {
+      if (confirmedAnimations !== null) {
         triggerMoveSound(
           classifyMoveFeedback(
             confirmedAnimations,

@@ -222,6 +222,9 @@ export function AnimationRunner({
     lastAnimatedPlyRef.current = historyPly;
     const container = containerRef.current;
     if (container === null) return;
+    // A disabled animation need not materialize a lazy position diff.
+    // Preserve the existing skip-flag semantics for drag confirmations.
+    if (duration <= 0 && !skipNextRef?.current) return;
     const descriptors = model.lastAnimations;
     if (descriptors.length === 0) return;
 
