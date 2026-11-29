@@ -101,3 +101,9 @@ export function buildSquareOrder(orientation: Orientation): SquareIndex[] {
 export function queryPieceAt(container: HTMLElement, square: string): HTMLElement | null {
   return container.querySelector<HTMLElement>(`[data-piece-square="${square}"]`);
 }
+
+/** Top-left percentage coordinates of a square within the board. */
+export function positionOf(index: SquareIndex, orientation: Orientation): { x: number; y: number } {
+  const display = index ^ (orientation === "white" ? 56 : 7);
+  return { x: (display & 7) * 12.5, y: (display >> 3) * 12.5 };
+}

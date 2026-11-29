@@ -29,19 +29,9 @@ import type { CSSProperties, ReactNode } from "react";
 import type { BoardCell, SquareIndex } from "./core/index.js";
 import { CSS_VARS, defaultTheme } from "./default-theme.js";
 import { parseFenPlacement } from "./fen.js";
-import { algebraicOf, buildSquareOrder } from "./lib/geometry.js";
+import { algebraicOf, buildSquareOrder, positionOf } from "./lib/geometry.js";
 import { defaultPieces } from "./pieces/default-pieces.js";
 import type { Orientation, PieceRenderer, Theme } from "./types.js";
-
-/* ============================================================ geometry */
-
-function positionOf(index: SquareIndex, orientation: Orientation): { x: number; y: number } {
-  const file = index & 7;
-  const rank = index >> 3;
-  const col = orientation === "white" ? file : 7 - file;
-  const row = orientation === "white" ? 7 - rank : rank;
-  return { x: col * 12.5, y: row * 12.5 };
-}
 
 /* ============================================================ component */
 

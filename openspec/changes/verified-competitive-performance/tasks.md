@@ -58,3 +58,7 @@
 - [x] Lean snapshot/store experiment: fill newly owned snapshot bytes directly, consolidate unsubscribe implementation, skip square diffs when no square listeners have been installed. Preserve per-square order and snapshot-of-listeners semantics.
 - [x] Add regression tests for retained snapshot bytes, late subscription and subscribe/unsubscribe inside notifications.
 - [ ] Compare to ea0d302 and confirm 28 KB compressed limit in CI.
+
+- [x] 8d1dc74: 476 tests pass on Bun and Node; all 12 benchmark jobs pass, visual/FeelLab pass. Size 28,002 B. Paired make+undo 1.06/1.02/1.02x, controlled FEN 1.08/1.00/1.07x, eight-board 1.11/0.86/0.78x. Retain provisionally.
+- [x] Experiment: omit empty selection/last-move pseudo-elements only on read-only grids, retain eager interactive highlights, preserve programmatic selection and last move. Share overlay coordinate geometry and reduced-motion helper.
+- [ ] Verify pseudo-element materialization in Chromium/WebKit, measure against 8d1dc74, keep 28 KB limit.

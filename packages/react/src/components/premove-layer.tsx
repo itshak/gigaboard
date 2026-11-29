@@ -19,22 +19,8 @@ import { memo } from "react";
 import type { BoardCell, BoardModel, SquareIndex } from "../core/index.js";
 import { DEFAULT_PREMOVE_TINT } from "../default-theme.js";
 import { useBoardSlice, useSquareCell } from "../hooks/use-board-subscription.js";
+import { positionOf } from "../lib/geometry.js";
 import type { Orientation, PieceRenderer } from "../types.js";
-
-/** CSS-percentage position of the square inside the board. */
-function positionOf(
-  index: SquareIndex,
-  orientation: Orientation,
-): {
-  x: number;
-  y: number;
-} {
-  const file = index & 7;
-  const rank = index >> 3;
-  const col = orientation === "white" ? file : 7 - file;
-  const row = orientation === "white" ? 7 - rank : rank;
-  return { x: col * 12.5, y: row * 12.5 };
-}
 
 /** Props for {@link PremoveLayer}. */
 export interface PremoveLayerProps {
