@@ -1,5 +1,24 @@
 # Changelog
 
+## [1.8.0](https://github.com/itshak/gigaboard/compare/v1.7.3...v1.8.0) (2026-11-29)
+
+### Features
+
+* Migrate to the published GigaChess 0.7.0 native Board96 API, pinned in the dependency and lockfile. No legacy engine fallback.
+* Retain GigaBoard's public model, packed move, undo, repetition, controlled-position, and accessibility interfaces. Playable FEN validation follows the stricter Board96 engine contract; editor-only positions remain separate.
+
+### Performance
+
+* Native packed move execution, direct piece extraction, targeted legality checks and efficient repetition snapshots.
+* Copy-on-write listener dispatch, immutable position snapshot reuse, lazy fallback animation descriptions, stable overlay subscriptions and reduced cursor work.
+* Reuse built-in piece image nodes, transform positioning, animated read-only reuse, lazy read-only highlights and arrow bitmap allocation.
+* Avoid unused animation descriptions during silent controlled updates; preserve capture sound and drag animation behavior.
+
+### Verification
+
+* Full correctness, size, visual and FeelLab gates passed on candidate 464a130. Cross-platform ABBA comparisons against 0.6.0 and verified competitive browser suites passed.
+* See [migration benchmarks](../../docs/native-board96-migration.md) for speedups, regressions and limitations. No native 120 Hz or universal performance claim.
+
 ## [1.7.3](https://github.com/itshak/gigaboard/compare/v1.7.2...v1.7.3) (2026-11-11)
 
 
