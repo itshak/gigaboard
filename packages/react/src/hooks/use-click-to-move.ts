@@ -38,7 +38,7 @@ import {
 } from "../core/index.js";
 
 /** Pawn = piece-type 0; rank 7 / rank 0 is the last rank for white / black. */
-function wouldPromote(fromCell: number, toIndex: SquareIndex): boolean {
+export function wouldPromote(fromCell: number, toIndex: SquareIndex): boolean {
   if (fromCell === 0) return false;
   const pieceType = (fromCell - 1) % 6;
   if (pieceType !== PieceType.Pawn) return false;

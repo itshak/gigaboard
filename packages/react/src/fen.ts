@@ -21,35 +21,10 @@
 import type { BoardCell } from "./core/index.js";
 
 /** FEN piece letter → our 1..12 `BoardCell` code, or 0 for unknown. */
-function pieceCellFromFenChar(ch: string): BoardCell {
-  switch (ch) {
-    case "P":
-      return 1 as BoardCell;
-    case "N":
-      return 2 as BoardCell;
-    case "B":
-      return 3 as BoardCell;
-    case "R":
-      return 4 as BoardCell;
-    case "Q":
-      return 5 as BoardCell;
-    case "K":
-      return 6 as BoardCell;
-    case "p":
-      return 7 as BoardCell;
-    case "n":
-      return 8 as BoardCell;
-    case "b":
-      return 9 as BoardCell;
-    case "r":
-      return 10 as BoardCell;
-    case "q":
-      return 11 as BoardCell;
-    case "k":
-      return 12 as BoardCell;
-    default:
-      return 0 as BoardCell;
-  }
+export const PIECE_CHARS = " PNBRQKpnbrqk";
+
+export function pieceCellFromFenChar(ch: string): BoardCell {
+  return (ch.length === 1 ? Math.max(0, PIECE_CHARS.indexOf(ch)) : 0) as BoardCell;
 }
 
 /**

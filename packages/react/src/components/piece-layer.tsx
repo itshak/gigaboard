@@ -22,6 +22,7 @@ import { memo } from "react";
 import type { BoardCell, BoardModel, SquareIndex } from "../core/index.js";
 import { CSS_VARS } from "../default-theme.js";
 import { useSquareCell } from "../hooks/use-board-subscription.js";
+import { algebraicOf } from "../lib/geometry.js";
 import type { Orientation, PieceRenderer } from "../types.js";
 
 /**
@@ -52,12 +53,7 @@ interface PieceSlotProps {
   readonly pieces: PieceRenderer;
 }
 
-/** Algebraic name for a square index — used as a debug/test attribute. */
-export function algebraicOf(index: SquareIndex): string {
-  const file = index & 7;
-  const rank = index >> 3;
-  return `${String.fromCharCode(0x61 + file)}${rank + 1}`;
-}
+export { algebraicOf };
 
 /**
  * Shared base style object for every slot. Pre-frozen so React's
@@ -73,8 +69,16 @@ export const SLOT_BASE_STYLE = Object.freeze({
   containerType: "size" as const,
 });
 
-function PieceSlotImpl({ index, model, orientation, pieces }: PieceSlotProps) {
-  const cell = useSquareCell(model, index);
+export function pieceFilter(cell: number): string {
+  return `var(${cell <= 6 ? CSS_VARS.PIECE_FILTER_WHITE : CSS_VARS.PIECE_FILTER_BLACK}, none)`;
+}
+
+export function PieceGlyph({
+  index,
+  cell,
+  orientation,
+  pieces,
+}: Omit<PieceSlotProps, "model"> & { cell: BoardCell }) {
   if (cell === 0) return null;
   const { col, row } = gridCoord(index, orientation);
   // Return-null on empty squares keeps the mutation count at 1 childList
@@ -92,14 +96,17 @@ function PieceSlotImpl({ index, model, orientation, pieces }: PieceSlotProps) {
         ...SLOT_BASE_STYLE,
         gridColumnStart: col,
         gridRowStart: row,
-        filter: `var(${cell <= 6 ? CSS_VARS.PIECE_FILTER_WHITE : CSS_VARS.PIECE_FILTER_BLACK}, none)`,
+        filter: pieceFilter(cell),
       }}
     >
       {pieces({ cell: cell as BoardCell, square: index })}
     </div>
   );
 }
-const PieceSlot = memo(PieceSlotImpl);
+const PieceSlot = memo(function PieceSlot({ index, model, orientation, pieces }: PieceSlotProps) {
+  const cell = useSquareCell(model, index) as BoardCell;
+  return PieceGlyph({ index, cell, orientation, pieces });
+});
 PieceSlot.displayName = "PieceSlot";
 
 /** Props for {@link PieceLayer}. */

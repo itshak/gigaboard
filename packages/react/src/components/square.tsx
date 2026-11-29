@@ -50,6 +50,7 @@ import { memo, type ReactNode, useCallback, useEffect, useRef } from "react";
 import type { BoardCell, BoardModel, SquareIndex } from "../core/index.js";
 import { CSS_VARS } from "../default-theme.js";
 import { useSquareCell } from "../hooks/use-board-subscription.js";
+import { algebraicOf } from "../lib/geometry.js";
 import type { SquareContext } from "../types.js";
 
 /** Singleton id used to dedupe the injected focus-ring style element. */
@@ -73,13 +74,6 @@ function injectFocusRingStyles(): void {
 }
 `;
   document.head.appendChild(style);
-}
-
-/** Algebraic name (`"a1"`, `"h8"`, …) for a square index. */
-function algebraicOf(index: SquareIndex): string {
-  const file = index & 7;
-  const rank = index >> 3;
-  return `${String.fromCharCode(0x61 + file)}${rank + 1}`;
 }
 
 /** Props for {@link Square}. */
@@ -117,7 +111,10 @@ function SquareImpl({
   const file = index & 7;
   const rank = index >> 3;
   const isLight = (file + rank) % 2 === 1;
-  const cell = useSquareCell(model, index) as BoardCell;
+  // Default labels only contain coordinates. Subscribe to piece bytes
+  // only when the host actually consumes them for labels or focus events.
+  const needsCell = getSquareAriaLabel !== undefined || onFocus !== undefined;
+  const cell = useSquareCell(needsCell ? model : null, index) as BoardCell;
   const label = getSquareAriaLabel ? getSquareAriaLabel(index, cell) : algebraicOf(index);
 
   const internalRef = useRef<HTMLDivElement | null>(null);

@@ -2,7 +2,7 @@
  * Tests for the check highlight + illegal-flash layers.
  */
 
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { BoardModel } from "../src/core/index.js";
 import {
@@ -36,6 +36,29 @@ describe("check highlight", () => {
     try {
       renderBoard(model);
       expect(document.querySelector('[data-layer="check"]')).toBeNull();
+    } finally {
+      model.dispose();
+    }
+  });
+
+  it("tracks checked king changes across consecutive FEN loads and clears on reset", async () => {
+    const model = await makeBoardModel("4k3/8/8/8/8/8/4R3/K7 b - - 0 1");
+    const highlight = () => document.querySelector<HTMLElement>('[data-layer="check"]');
+    try {
+      renderBoard(model, { viewOnly: true });
+      expect(highlight()?.style.left).toBe("50%");
+      expect(highlight()?.style.top).toBe("0%");
+      const first = highlight();
+      act(() => model.load("4k3/8/8/8/8/8/4R3/K7 b - - 1 2"));
+      expect(highlight()).toBe(first);
+      act(() => model.load("k7/8/8/8/8/8/R7/4K3 b - - 0 1"));
+      expect(highlight()?.style.left).toBe("0%");
+      expect(highlight()?.style.top).toBe("0%");
+      act(() => model.load("k7/4r3/8/8/8/8/8/4K3 w - - 0 1"));
+      expect(highlight()?.style.left).toBe("50%");
+      expect(highlight()?.style.top).toBe("87.5%");
+      act(() => model.reset());
+      expect(highlight()).toBeNull();
     } finally {
       model.dispose();
     }

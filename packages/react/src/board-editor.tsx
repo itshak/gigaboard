@@ -34,30 +34,19 @@ import React, {
   useState,
 } from "react";
 import { Coordinates } from "./components/coordinates.js";
-import { gridCoord, SLOT_BASE_STYLE } from "./components/piece-layer.js";
-import {
-  BOARD_CELL_BB,
-  BOARD_CELL_BK,
-  BOARD_CELL_BN,
-  BOARD_CELL_BP,
-  BOARD_CELL_BQ,
-  BOARD_CELL_BR,
-  BOARD_CELL_WB,
-  BOARD_CELL_WK,
-  BOARD_CELL_WN,
-  BOARD_CELL_WP,
-  BOARD_CELL_WQ,
-  BOARD_CELL_WR,
-  type BoardCell,
-  type SquareIndex,
-} from "./core/index.js";
+import { gridCoord, pieceFilter, SLOT_BASE_STYLE } from "./components/piece-layer.js";
+import type { BoardCell, SquareIndex } from "./core/index.js";
 import { CSS_VARS, defaultTheme } from "./default-theme.js";
-import { parseFenPlacement, STARTING_FEN } from "./fen.js";
+import {
+  pieceCellFromFenChar as cellFromKey,
+  PIECE_CHARS,
+  parseFenPlacement,
+  STARTING_FEN,
+} from "./fen.js";
 import { algebraicOf, getSquareAtPoint } from "./lib/geometry.js";
+import { pieceLabel } from "./pieces/create-image-piece-set.js";
 import { defaultPieces } from "./pieces/default-pieces.js";
 import type { Orientation, PieceRenderer, Theme } from "./types.js";
-
-const PIECE_CHARS = ["", "P", "N", "B", "R", "Q", "K", "p", "n", "b", "r", "q", "k"] as const;
 
 export function formatFenPlacement(board: Uint8Array): string {
   const rows: string[] = [];
@@ -94,11 +83,7 @@ function updateFenPlacement(originalFen: string, newPlacement: string): string {
 }
 
 function pieceNameFromCell(cell: BoardCell): string {
-  if (cell === 0) return "empty";
-  const color = cell > 6 ? "black" : "white";
-  const type = (cell - 1) % 6;
-  const names = ["pawn", "knight", "bishop", "rook", "queen", "king"];
-  return `${color} ${names[type] ?? "piece"}`;
+  return cell === 0 ? "empty" : pieceLabel(cell);
 }
 
 function defaultSquareLabel(square: SquareIndex, cell: BoardCell): string {
@@ -107,37 +92,6 @@ function defaultSquareLabel(square: SquareIndex, cell: BoardCell): string {
     return `${sq}, empty`;
   }
   return `${sq}, ${pieceNameFromCell(cell)}`;
-}
-
-function cellFromKey(key: string): BoardCell {
-  switch (key) {
-    case "P":
-      return BOARD_CELL_WP;
-    case "N":
-      return BOARD_CELL_WN;
-    case "B":
-      return BOARD_CELL_WB;
-    case "R":
-      return BOARD_CELL_WR;
-    case "Q":
-      return BOARD_CELL_WQ;
-    case "K":
-      return BOARD_CELL_WK;
-    case "p":
-      return BOARD_CELL_BP;
-    case "n":
-      return BOARD_CELL_BN;
-    case "b":
-      return BOARD_CELL_BB;
-    case "r":
-      return BOARD_CELL_BR;
-    case "q":
-      return BOARD_CELL_BQ;
-    case "k":
-      return BOARD_CELL_BK;
-    default:
-      return 0 as BoardCell;
-  }
 }
 
 function cellFromPieceString(piece: string | null | undefined): BoardCell {
@@ -722,7 +676,7 @@ export function BoardEditor({
                 gridColumnStart: col,
                 gridRowStart: row,
                 opacity: isOrigin ? 0.25 : 1,
-                filter: `var(${cell <= 6 ? CSS_VARS.PIECE_FILTER_WHITE : CSS_VARS.PIECE_FILTER_BLACK}, none)`,
+                filter: pieceFilter(cell),
                 pointerEvents: "none",
               }}
             >
@@ -779,7 +733,7 @@ export function BoardEditor({
             height: 60,
             pointerEvents: "none",
             zIndex: 100,
-            filter: `var(${dragging.cell <= 6 ? CSS_VARS.PIECE_FILTER_WHITE : CSS_VARS.PIECE_FILTER_BLACK}, none)`,
+            filter: pieceFilter(dragging.cell),
           }}
         >
           {pieces({ cell: dragging.cell, square: dragging.origin })}

@@ -23,9 +23,8 @@
  */
 
 import type { BoardCell, SquareIndex } from "../core/index.js";
-import { CSS_VARS } from "../default-theme.js";
 import type { Orientation, PieceRenderer } from "../types.js";
-import { algebraicOf, CONTAINER_STYLE, gridCoord, SLOT_BASE_STYLE } from "./piece-layer.js";
+import { CONTAINER_STYLE, PieceGlyph } from "./piece-layer.js";
 
 /** Props for {@link StaticPieceLayer}. */
 export interface StaticPieceLayerProps {
@@ -47,21 +46,14 @@ export function StaticPieceLayer({ board, orientation, pieces }: StaticPieceLaye
     const cell = board[i] ?? 0;
     if (cell === 0) continue;
     const index = i as SquareIndex;
-    const { col, row } = gridCoord(index, orientation);
     slots.push(
-      <div
+      <PieceGlyph
         key={i}
-        data-piece-square={algebraicOf(index)}
-        data-piece-cell={cell}
-        style={{
-          ...SLOT_BASE_STYLE,
-          gridColumnStart: col,
-          gridRowStart: row,
-          filter: `var(${cell <= 6 ? CSS_VARS.PIECE_FILTER_WHITE : CSS_VARS.PIECE_FILTER_BLACK}, none)`,
-        }}
-      >
-        {pieces({ cell: cell as BoardCell, square: index })}
-      </div>,
+        index={index}
+        cell={cell as BoardCell}
+        orientation={orientation}
+        pieces={pieces}
+      />,
     );
   }
   return (

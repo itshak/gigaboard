@@ -10,9 +10,10 @@
  * rationale. These tests verify the new surface.
  */
 
-import { fireEvent, screen } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { BoardModel } from "../src/core/index.js";
+import { Chessboard } from "../src/chessboard.js";
+import type { BoardModel, SquareIndex } from "../src/core/index.js";
 import { installBoardGeometry, makeBoardModel, pointerEvent, renderBoard } from "./helpers.js";
 
 function cellFor(square: string): HTMLElement | null {
@@ -53,6 +54,20 @@ describe("cursor controller", () => {
     renderBoard(model, { allowDrag: false });
     expect(boardContainer().dataset["gbTurn"]).toBeUndefined();
     expect(boardContainer().dataset["gbPremove"]).toBeUndefined();
+  });
+
+  it("clears cursor attributes while read-only and restores the current turn on re-enable", () => {
+    const { rerender } = renderBoard(model, { allowPremove: true });
+    expect(boardContainer().dataset["gbTurn"]).toBe("white");
+    expect(boardContainer().dataset["gbPremove"]).toBe("true");
+    rerender(<Chessboard game={model} viewOnly />);
+    expect(boardContainer().dataset["gbTurn"]).toBeUndefined();
+    expect(boardContainer().dataset["gbPremove"]).toBeUndefined();
+    act(() => model.tryMove(12 as SquareIndex, 28 as SquareIndex));
+    expect(boardContainer().dataset["gbTurn"]).toBeUndefined();
+    rerender(<Chessboard game={model} allowPremove />);
+    expect(boardContainer().dataset["gbTurn"]).toBe("black");
+    expect(boardContainer().dataset["gbPremove"]).toBe("true");
   });
 
   it('writes `data-gb-premove="true"` on the container when `allowPremove` is true', () => {
