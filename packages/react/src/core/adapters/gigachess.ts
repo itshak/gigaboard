@@ -1,286 +1,104 @@
-/**
- * Synchronous engine adapter wrapping `gigachess`.
- *
- * Provides a zero-WASM, pure JavaScript chess engine adapter with instant
- * synchronous initialization (<0.5 ms), incremental { lo, hi } Zobrist hashing,
- * and canonical King-captures-Rook castling representation (Move2).
- */
-
-import {
-  Board,
-  ensureMagicTablesLoaded,
-  ensureZobristLoaded,
-  isCheckmate,
-  isFiftyMoveDraw,
-  isInsufficientMaterial,
-  isLegal,
-  isStalemate,
-  isThreefoldRepetition,
-  makeSan,
-  type Position,
-  type Role,
-} from "gigachess";
+/** Direct native Board96 engine; no legacy Position copies or FEN conversion on moves. */
+import { Board, Color as NativeColor, ensureMagicTablesLoaded, ensureZobristLoaded, zobristTablesLoaded } from "gigachess/native96";
 import type { EngineAdapter } from "../engine-adapter.js";
 import type { PackedMove, PieceType, SquareIndex, ZobristKey } from "../types.js";
-import { Color, NULL_MOVE_WORD, unpackMove } from "../types.js";
+import { Color, NULL_MOVE_WORD } from "../types.js";
 
-// Eagerly trigger background loading of magic and zobrist tables
 void ensureMagicTablesLoaded().catch(() => {});
 void ensureZobristLoaded().catch(() => {});
 
-/**
- * Preload gigachess sliding-attack magic tables and Polyglot Zobrist tables ahead of time.
- */
 export function preloadGigachessAdapter(): Promise<void> {
   return Promise.all([ensureMagicTablesLoaded(), ensureZobristLoaded()]).then(() => undefined);
 }
 
-function promoRole(code: number): Role | undefined {
-  // GigaChess role values and Move2 promotion codes agree for N/B/R/Q.
-  return code >= 1 && code <= 4 && Number.isInteger(code) ? (code as Role) : undefined;
-}
-
-/** Write one role from its 64-bit (two 32-bit halves) occupancy. */
-function writeRole(
-  out: Uint8Array,
-  role: { readonly lo: number; readonly hi: number },
-  whiteCell: number,
-  whiteLo: number,
-  whiteHi: number,
-): void {
-  let lo = role.lo;
-  let hi = role.hi;
-  while (lo !== 0) {
-    const bit = lo & -lo;
-    out[31 - Math.clz32(bit)] = (whiteLo & bit) !== 0 ? whiteCell : whiteCell + 6;
-    lo &= lo - 1;
-  }
-  while (hi !== 0) {
-    const bit = hi & -hi;
-    out[63 - Math.clz32(bit)] = (whiteHi & bit) !== 0 ? whiteCell : whiteCell + 6;
-    hi &= hi - 1;
-  }
-}
-
-/**
- * Own a native mutable board. The public Chess façade eagerly constructs
- * SAN, two position snapshots and a verbose object (including two FENs)
- * on every move and undo. GigaBoard only needs the packed word and undo.
- */
 export function createGigachessAdapter(fen?: string): EngineAdapter {
-  let board = new Board(fen);
+  let board = Board.fromFen(fen);
   let cachedFen: string | undefined;
   const legalMoveScratch = new Uint16Array(256);
-  const plyStack: { word: PackedMove; undo: ReturnType<Board["makeMove"]> }[] = [];
+  // Immutable ownership across the history: only the newly cloned board
+  // is mutated. Undo and repetition share the prior snapshot, so each
+  // transition needs one Board96 allocation, not two.
+  const stack: { word: PackedMove; prior: Board }[] = [];
+  const repetition: Board[] = [];
+  const clearHistory = () => { stack.length = 0; repetition.length = 0; };
 
-  // Keep exact position equality for repetition (not a hash-only guess).
-  // Match the former Chess history: only ordinary moves are recorded,
-  // with the position before the first ordinary move as the initial entry.
-  const repetitionHistory: Position[] = [];
-
-  const currentFen = (): string => {
-    if (cachedFen !== undefined) return cachedFen;
-    let value = board.toFen();
-    const ep = board.epSquare;
-    if (ep !== null) {
-      // Only two adjacent pawn origins can capture en passant.
-      // Same legality predicate as GigaChess's exact repetition EP check;
-      // avoid generating the complete move list for a FEN read.
-      const base = ep + (board.turn === 0 ? -8 : 8);
-      let legalEp = false;
-      for (let from = base - 1; from <= base + 1; from += 2) {
-        if (
-          from >= 0 &&
-          from < 64 &&
-          Math.abs((from & 7) - (ep & 7)) === 1 &&
-          board.roleAt(from) === 0 &&
-          board.colorAt(from) === board.turn &&
-          isLegal(board.pos, { from, to: ep })
-        ) {
-          legalEp = true;
-          break;
-        }
-      }
-      if (!legalEp) {
-        const fields = value.split(" ");
-        fields[3] = "-";
-        value = fields.join(" ");
-      }
-    }
-    cachedFen = value;
-    return value;
-  };
-
-  const clearHistory = (): void => {
-    plyStack.length = 0;
-    repetitionHistory.length = 0;
-  };
-
-  const makeMove = (
-    from: SquareIndex,
-    to: SquareIndex,
-    promotion?: PieceType,
-  ): PackedMove | null => {
-    if (
-      !Number.isInteger(from) ||
-      !Number.isInteger(to) ||
-      from < 0 ||
-      from > 63 ||
-      to < 0 ||
-      to > 63
-    )
-      return null;
-    const role = board.roleAt(from);
-    if (role === undefined || board.colorAt(from) !== board.turn || from === to) return null;
-    const requestedPromotion =
-      promotion !== undefined && promotion >= 1 && promotion <= 4 ? promotion : 4;
-    let selected: PackedMove | null = null;
-    if (role !== 5) {
-      // The pinned GigaChess version checks a single non-king origin with
-      // its singlePieceContext. Keep the full generator for king moves
-      // and castling, whose canonical rook targets need extra handling.
-      const promo = role === 0 && to >> 3 === (board.turn === 0 ? 7 : 0) ? requestedPromotion : 0;
-      const promotedRole = promoRole(promo);
-      if (promo && promotedRole === undefined) return null;
-      if (!isLegal(board.pos, promotedRole ? { from, to, promotion: promotedRole } : { from, to }))
-        return null;
-      selected = (from | (to << 6) | (promo << 12)) as PackedMove;
-    } else {
-      // Native king moves use the king-to-rook encoding for castling.
-      let target: number = to;
+  const canonicalWord = (from: number, to: number, promo = 0): number => {
+    if (board.roleAt(from) === 5 && board.colorAt(from) === board.turn && !board.isChess960) {
       if (from === 4 || from === 60) {
-        if (to === from + 2) target = from + 3;
-        if (to === from - 2) target = from - 4;
+        if (to === from + 2) to = from + 3;
+        if (to === from - 2) to = from - 4;
       }
-      for (const word of board.legalMoves(legalMoveScratch)) {
-        if ((word & 63) === from && ((word >>> 6) & 63) === target) {
-          selected = word as PackedMove;
-          break;
-        }
-      }
-      if (selected === null) return null;
     }
-    if (repetitionHistory.length === 0) repetitionHistory.push(board.toPosition());
-    const undo = board.makeMove(selected);
-    plyStack.push({ word: selected, undo });
-    repetitionHistory.push(board.toPosition());
-    cachedFen = undefined;
-    return selected;
+    return from | (to << 6) | (promo << 12);
   };
-
+  const apply = (word: PackedMove): PackedMove => {
+    const prior = board;
+    if (word !== NULL_MOVE_WORD && repetition.length === 0) repetition.push(prior);
+    board = prior.clone();
+    board.playTrusted(word);
+    stack.push({word, prior});
+    if (word !== NULL_MOVE_WORD) repetition.push(board);
+    cachedFen = undefined;
+    return word;
+  };
+  const makeMove = (from: SquareIndex, to: SquareIndex, promotion?: PieceType): PackedMove | null => {
+    if (!Number.isInteger(from) || !Number.isInteger(to) || from < 0 || to < 0 || from > 63 || to > 63 || from === to) return null;
+    const role = board.roleAt(from);
+    if (role < 0 || board.colorAt(from) !== board.turn) return null;
+    const requested = promotion !== undefined && promotion >= 1 && promotion <= 4 ? promotion : 4;
+    const promo = role === 0 && (to >>> 3) === (board.turn === NativeColor.White ? 7 : 0) ? requested : 0;
+    if (!Number.isInteger(promo)) return null;
+    const word = canonicalWord(from,to,promo);
+    return board.isLegal(word) ? apply(word as PackedMove) : null;
+  };
   const undo = (): PackedMove | null => {
-    const top = plyStack.pop();
-    if (top === undefined) return null;
-    board.unmakeMove(top.undo);
+    const top = stack.pop();
+    if (!top) return null;
+    board = top.prior;
     if (top.word !== NULL_MOVE_WORD) {
-      repetitionHistory.pop();
-      if (repetitionHistory.length === 1) repetitionHistory.length = 0;
+      repetition.pop();
+      if (repetition.length === 1) repetition.length = 0;
     }
     cachedFen = undefined;
     return top.word;
   };
-
-  // The native Move2 generator already uses canonical castling targets and
-  // promotion codes. Do not construct SAN, FEN or verbose chess.js objects
-  // just to paint legal-target rings. The scratch buffer never escapes.
-  const legalMoves = (from?: SquareIndex): readonly PackedMove[] => {
-    const moves = board.legalMoves(legalMoveScratch);
-    const out: PackedMove[] = [];
-    for (let i = 0; i < moves.length; i++) {
-      const word = moves[i]!;
-      if (from === undefined || (word & 0x3f) === from) {
-        out.push(word as PackedMove);
-      }
+  const currentFen = (): string => {
+    if (cachedFen !== undefined) return cachedFen;
+    let value = board.toFen();
+    if (board.epSquare !== null && !board.hasLegalEp()) {
+      const fields = value.split(" ");
+      fields[3] = "-";
+      value = fields.join(" ");
     }
-    return out;
+    return cachedFen = value;
   };
-
-  const readBoard = (out: Uint8Array): void => {
-    if (typeof process !== "undefined" && process.env?.["NODE_ENV"] !== "production") {
-      if (out.length !== 64) {
-        throw new RangeError("readBoard: out.length must be 64");
-      }
-    }
-    out.fill(0);
-    const b = board;
-    const whiteLo = b.white.lo;
-    const whiteHi = b.white.hi;
-
-    // Walk only occupied bits, once per role. Avoid 64 pieceAt() calls,
-    // role searches and temporary piece/square-set objects per snapshot.
-    writeRole(out, b.pawn, 1, whiteLo, whiteHi);
-    writeRole(out, b.knight, 2, whiteLo, whiteHi);
-    writeRole(out, b.bishop, 3, whiteLo, whiteHi);
-    writeRole(out, b.rook, 4, whiteLo, whiteHi);
-    writeRole(out, b.queen, 5, whiteLo, whiteHi);
-    writeRole(out, b.king, 6, whiteLo, whiteHi);
-  };
-
-  const makeNullMove = (): PackedMove | null => {
-    try {
-      const undo = board.makeNullMove();
-      plyStack.push({ word: NULL_MOVE_WORD, undo });
-      cachedFen = undefined;
-      return NULL_MOVE_WORD;
-    } catch {
-      return null;
-    }
-  };
-
-  const san = (move: PackedMove): string => {
-    const { from, to, promo } = unpackMove(move);
-    const role = promoRole(promo);
-    return makeSan(
-      {
-        from,
-        to,
-        ...(role !== undefined ? { promotion: role } : {}),
-      },
-      board.pos,
-    );
-  };
-
   return {
-    makeMove,
-    undo,
-    makeNullMove,
-    legalMoves,
-    readBoard,
+    makeMove, undo,
+    makeNullMove: () => board.isLegal(NULL_MOVE_WORD) ? apply(NULL_MOVE_WORD) : null,
+    legalMoves: (from?: SquareIndex) => {
+      const n = board.legalMovesInto(legalMoveScratch), result: PackedMove[] = [];
+      for (let i = 0; i < n; i++) {
+        const word = legalMoveScratch[i]!;
+        if (from === undefined || (word & 63) === from) result.push(word as PackedMove);
+      }
+      return result;
+    },
+    readBoard: out => board.readPieces(out),
     fen: currentFen,
-    turn: () => (board.turn === 0 ? Color.White : Color.Black),
-    hash: (): ZobristKey => board.zobrist(),
+    turn: () => board.turn === NativeColor.White ? Color.White : Color.Black,
+    hash: (): ZobristKey => zobristTablesLoaded() ? board.zobrist() : {lo:0,hi:0},
     inCheck: () => board.inCheck(),
-    san,
+    san: word => word === NULL_MOVE_WORD ? "--" : board.toSan(canonicalWord(word & 63,(word >>> 6) & 63,word >>> 12)),
     isGameOver: () => {
-      const pos = board.pos;
-      return (
-        isCheckmate(pos) ||
-        isStalemate(pos) ||
-        // With any pawn, rook or queen on the board, the upstream
-        // insufficient-material predicate always returns false.
-        ((board.pawn.lo |
-          board.pawn.hi |
-          board.rook.lo |
-          board.rook.hi |
-          board.queen.lo |
-          board.queen.hi) ===
-          0 &&
-          isInsufficientMaterial(pos)) ||
-        isFiftyMoveDraw(pos) ||
-        isThreefoldRepetition(repetitionHistory)
-      );
+      if (board.countLegalMoves() === 0 || board.isInsufficientMaterial() || board.isFiftyMoveDraw()) return true;
+      if (repetition.length < 3) return false;
+      const last = repetition[repetition.length-1]!;
+      let count=0;
+      for (const prior of repetition) if (prior.equalsForRepetition(last) && ++count >= 3) return true;
+      return false;
     },
-    load: (f: string): void => {
-      // Construct first so a rejected FEN does not discard the old game.
-      board = new Board(f);
-      cachedFen = undefined;
-      clearHistory();
-    },
-    reset: (): void => {
-      board = new Board();
-      cachedFen = undefined;
-      clearHistory();
-    },
+    load: f => { board = Board.fromFen(f); cachedFen = undefined; clearHistory(); },
+    reset: () => { board = Board.fromFen(); cachedFen = undefined; clearHistory(); },
     dispose: clearHistory,
   };
 }

@@ -401,3 +401,20 @@ describe("native execution parity with the GigaChess facade", () => {
     engine.dispose();
   });
 });
+
+it("keeps native repetition history independent when undo branches the line", () => {
+  const engine = createGigachessAdapter();
+  const move = (from: number, to: number) => {
+    expect(engine.makeMove(from as SquareIndex, to as SquareIndex)).not.toBeNull();
+  };
+  for (let i = 0; i < 2; i++) { move(6, 21); move(62, 45); move(21, 6); move(45, 62); }
+  expect(engine.isGameOver()).toBe(true);
+  expect(engine.undo()).not.toBeNull();
+  expect(engine.isGameOver()).toBe(false);
+  move(45, 30);
+  expect(engine.isGameOver()).toBe(false);
+  expect(engine.undo()).not.toBeNull();
+  move(45, 62);
+  expect(engine.isGameOver()).toBe(true);
+  engine.dispose();
+});
