@@ -8,7 +8,7 @@
  * we verify.
  */
 
-import { fireEvent, screen } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type BoardModel, makeArrow, type SquareIndex } from "../src/core/index.js";
 import {
@@ -205,6 +205,28 @@ describe("arrow gesture", () => {
     const layer = document.querySelector('[data-layer="arrows"]');
     expect(layer).not.toBeNull();
     expect(layer?.tagName).toBe("CANVAS");
+  });
+
+  it("allocates arrow bitmaps only when needed and clears the last arrow", () => {
+    const calls: CanvasCall[] = [];
+    const restore = installCanvasRecorder(calls);
+    try {
+      renderBoard(model, { viewOnly: true });
+      const canvas = container().querySelector<HTMLCanvasElement>('[data-layer="arrows"]')!;
+      const below = container().querySelector<HTMLCanvasElement>('[data-layer="arrows-below"]')!;
+      expect(canvas.width).toBe(0);
+      expect(below.width).toBe(0);
+      expect(calls).toHaveLength(0);
+      act(() => model.addArrow(makeArrow(12, 28, "green")));
+      expect(canvas.width).toBeGreaterThan(0);
+      expect(below.width).toBe(0);
+      expect(calls.some((call) => call.method === "stroke")).toBe(true);
+      act(() => model.clearArrows());
+      expect(canvas.width).toBe(0);
+      expect(canvas.height).toBe(0);
+    } finally {
+      restore();
+    }
   });
 
   it("renders knight arrows as a bent Russian-G path", () => {

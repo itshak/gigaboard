@@ -10,9 +10,11 @@
  * intercepts clicks; the piece on top remains fully interactive.
  */
 
+import { memo } from "react";
 import type { BoardCell, BoardModel, SquareIndex } from "../core/index.js";
 import { CSS_VARS } from "../default-theme.js";
 import { useBoardSlice } from "../hooks/use-board-subscription.js";
+import { positionOf } from "../lib/geometry.js";
 import type { Orientation } from "../types.js";
 
 /** King cell value depending on colour. */
@@ -26,21 +28,6 @@ function findKing(board: Readonly<Uint8Array>, turn: 0 | 1): SquareIndex | null 
     if (board[i] === code) return i as SquareIndex;
   }
   return null;
-}
-
-/** Pixel position of a square within the board, as `{ x%, y% }`. */
-function positionOf(
-  index: SquareIndex,
-  orientation: Orientation,
-): {
-  x: number;
-  y: number;
-} {
-  const file = index & 7;
-  const rank = index >> 3;
-  const col = orientation === "white" ? file : 7 - file;
-  const row = orientation === "white" ? 7 - rank : rank;
-  return { x: col * 12.5, y: row * 12.5 };
 }
 
 /** Props for {@link CheckLayer}. */
@@ -60,11 +47,11 @@ export interface CheckLayerProps {
  * `board` slice is only observed during those commits — untouched during
  * the overwhelming majority of moves.
  */
-export function CheckLayer({ model, orientation }: CheckLayerProps) {
+export const CheckLayer = memo(function CheckLayer({ model, orientation }: CheckLayerProps) {
   const inCheck = useBoardSlice(model, (s) => s.inCheck);
   if (!inCheck) return null;
   return <CheckLayerInner model={model} orientation={orientation} />;
-}
+});
 
 function CheckLayerInner({ model, orientation }: CheckLayerProps) {
   const turn = useBoardSlice(model, (s) => s.turn) as 0 | 1;
