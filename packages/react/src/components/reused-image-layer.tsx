@@ -2,6 +2,7 @@
 
 import { memo, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import type { BoardModel, SquareIndex } from "../core/index.js";
+import { cancelAnimations } from "../hooks/use-animation.js";
 import {
   PIECE_IMG_STYLE,
   type PieceUrlTable,
@@ -15,6 +16,7 @@ interface Props {
   readonly orientation: Orientation;
   readonly pieces: PieceRenderer;
   readonly urls: PieceUrlTable;
+  readonly animated: boolean;
 }
 
 const subscribeHydration = () => () => {};
@@ -22,13 +24,18 @@ const clientSnapshot = () => true;
 const serverSnapshot = () => false;
 
 /**
- * Only used for animation-disabled boards with a known
- * pure image renderer. React owns the container; the subscription owns
+ * Used for a known pure image renderer, including animated read-only
+ * boards on browsers supporting independent CSS translation. React owns the container; the subscription owns
  * its children. SSR and initial hydration keep the usual React path.
  */
 export const ReusedImageLayer = memo(function ReusedImageLayer(props: Props) {
   const client = useSyncExternalStore(subscribeHydration, clientSnapshot, serverSnapshot);
-  return client ? <ImageNodes {...props} /> : <PieceLayer {...props} />;
+  return client &&
+    (!props.animated || (typeof CSS !== "undefined" && CSS.supports("translate", "0px"))) ? (
+    <ImageNodes {...props} />
+  ) : (
+    <PieceLayer {...props} />
+  );
 });
 
 interface Slot {
@@ -36,7 +43,7 @@ interface Slot {
   readonly node: HTMLDivElement;
 }
 
-function ImageNodes({ model, orientation, urls }: Props) {
+function ImageNodes({ model, orientation, urls, animated }: Props) {
   const rootRef = useRef<HTMLDivElement | null>(null);
   useLayoutEffect(() => {
     const root = rootRef.current;
@@ -72,8 +79,8 @@ function ImageNodes({ model, orientation, urls }: Props) {
       if (board === previous) return;
       previous = board;
       // First reserve unchanged pieces, then match removed nodes by role.
-      // Matching need not identify the physical piece: images of one cell
-      // code are interchangeable and no animation is active.
+      // Matching is by visual piece identity. Cancel stale glides before
+      // moving a reused node; the existing runner animates exact descriptors.
       const spare: Slot[] = [];
       const missing: number[] = [];
       for (let i = 0; i < 64; i++) {
@@ -96,7 +103,14 @@ function ImageNodes({ model, orientation, urls }: Props) {
         // be fully visible even during an external position update.
         if (slot.node.style.opacity) slot.node.style.opacity = "";
         slot.node.dataset["pieceSquare"] = algebraicOf(index);
-        slot.node.style.transform = `translate(${(col - 1) * 100}%, ${(row - 1) * 100}%)`;
+        if (animated) {
+          cancelAnimations(slot.node);
+          // Independent translate establishes the final position; WAAPI
+          // transform keyframes add the existing source-to-target glide.
+          slot.node.style.translate = `${(col - 1) * 100}% ${(row - 1) * 100}%`;
+        } else {
+          slot.node.style.transform = `translate(${(col - 1) * 100}%, ${(row - 1) * 100}%)`;
+        }
         slots[i] = slot;
         if (slot.node.parentNode !== root) root.appendChild(slot.node);
       }
@@ -108,7 +122,7 @@ function ImageNodes({ model, orientation, urls }: Props) {
       unsubscribe();
       root.replaceChildren();
     };
-  }, [model, orientation, urls]);
+  }, [model, orientation, urls, animated]);
   return (
     <div
       ref={rootRef}

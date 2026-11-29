@@ -80,6 +80,7 @@ for (const library of libraries) {
             metrics.find((m) => m.name === "TaskDuration")!.value;
           samples.push({ ...sample, taskMs: (task(after.metrics) - task(before.metrics)) * 1000 });
         }
+        if (rate === 1) expect(samples.some((sample) => sample.unsettled > 0)).toBe(true);
         if (repeat > 0) runs.push({ rate, repeat, samples });
       }
     }

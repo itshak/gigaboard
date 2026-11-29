@@ -233,6 +233,36 @@ describe("useAnimation", () => {
     });
   });
 
+  it("reuses animated read-only images and cancels old glides on rewind", async () => {
+    const supports = vi.spyOn(CSS, "supports").mockReturnValue(true);
+    try {
+      renderBoard(model, { viewOnly: true, animation: { durationMs: 120 } });
+      const pawn = document.querySelector<HTMLElement>('[data-piece-square="e2"]')!;
+      calls.length = 0;
+      act(() => {
+        model.tryMove(12 as SquareIndex, 28 as SquareIndex);
+      });
+      expect(document.querySelector('[data-piece-square="e4"]')).toBe(pawn);
+      expect(pawn.style.translate).toBe("400% 400%");
+      await waitFor(() => expect(calls.some((c) => c.element === pawn)).toBe(true));
+      const cancel = vi.fn();
+      Object.defineProperty(pawn, "getAnimations", {
+        value: () => [{ cancel }],
+        configurable: true,
+      });
+      calls.length = 0;
+      act(() => {
+        model.undo();
+      });
+      expect(document.querySelector('[data-piece-square="e2"]')).toBe(pawn);
+      expect(pawn.style.translate).toBe("400% 600%");
+      expect(cancel).toHaveBeenCalledOnce();
+      expect(calls).toHaveLength(0);
+    } finally {
+      supports.mockRestore();
+    }
+  });
+
   it("animates controlled positionFen rewind transitions", async () => {
     const startingFen = model.engine.fen();
     const afterE4Fen = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1";

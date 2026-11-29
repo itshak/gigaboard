@@ -230,8 +230,10 @@ function schedulePositionAnimation(
   transitions: readonly SquareTransition[],
   options: Required<AnimationOptions>,
   orientation: Orientation,
+  stillCurrent: () => boolean,
 ): void {
   const animate = (): void => {
+    if (!stillCurrent()) return;
     const rect = container.getBoundingClientRect();
     const squareSize = rect.width / 8;
     if (squareSize <= 0) return;
@@ -302,7 +304,14 @@ function syncPositionFen(
   }
 
   if (transitions.length > 0 && container !== null) {
-    schedulePositionAnimation(container, transitions, { durationMs, easing }, orientation);
+    const board = game.getSnapshot().board;
+    schedulePositionAnimation(
+      container,
+      transitions,
+      { durationMs, easing },
+      orientation,
+      () => game.getSnapshot().board === board,
+    );
   }
   return positionChanged;
 }
@@ -372,7 +381,7 @@ export function Chessboard(props: ChessboardProps) {
   // call site — makes the blast radius of `viewOnly` explicit, keeps
   // dependency arrays stable, and means the branch is evaluated once
   // per render instead of once per consumer.
-  const reusableUrls = animation?.durationMs === 0 ? imagePieceUrls(pieces) : undefined;
+  const reusableUrls = viewOnly || animation?.durationMs === 0 ? imagePieceUrls(pieces) : undefined;
   const dragEnabled = allowDrag && !viewOnly;
   const arrowGestureEnabled = allowDrawingArrows && !viewOnly;
   const clickToMoveEnabled = !viewOnly;
@@ -997,6 +1006,7 @@ export function Chessboard(props: ChessboardProps) {
             orientation={orientation}
             pieces={pieces}
             urls={reusableUrls}
+            animated={animation?.durationMs !== 0}
           />
         ) : (
           <PieceLayer model={game} orientation={orientation} pieces={pieces} />

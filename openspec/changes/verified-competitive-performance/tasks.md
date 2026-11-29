@@ -45,3 +45,7 @@
 - [x] RCB geometry validation now uses actual cell containment and identity transform instead of assuming an intrinsically centered SVG; capture last observed failure diagnostics.
 - [x] Experiment with absolute-sized persistent image nodes moved by a single percentage transform instead of two CSS grid placement writes. Animation-enabled/custom rendering stays unchanged.
 - [ ] Compare absolute positioning against b04a64e and verify final DOM/resize, accessibility, sound and bundle size.
+
+- [x] Transform positioning e39fa55: all companion checks passed; 27.92 KB. Paired eight-board gains 1.34/1.13/1.68x Linux/Windows/macOS and 1.49/1.18/1.59x throttled; controlled position gains 1.18/1.17/1.37x. Mac API unthrottled 0.58x requires repeat. Retain as provisional baseline.
+- [x] Experiment with persistent nodes for animated read-only images using independent CSS translate and existing WAAPI transforms; cancel prior glide when a node moves, and discard stale scheduled controlled glides.
+- [ ] Paired animation benchmark against e39fa55, repeat normal and throttled workloads; verify cancellation, geometry and 28 KB budget.
