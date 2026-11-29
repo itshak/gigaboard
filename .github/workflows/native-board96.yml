@@ -21,7 +21,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: itshak/gigachess
-          ref: 5eeb6429cfcfca2a65f7223301c2da2a97d71aa6
+          ref: e83d1697e3de51458e58576d1bf6bab01b8b047c
           path: tmp/gigachess
           persist-credentials: false
       - uses: actions/setup-node@v4

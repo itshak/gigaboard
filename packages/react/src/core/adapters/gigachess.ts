@@ -1,5 +1,5 @@
 /** Direct native Board96 engine; no legacy Position copies or FEN conversion on moves. */
-import { Board, Color as NativeColor, ensureMagicTablesLoaded, ensureZobristLoaded, zobristTablesLoaded } from "gigachess/native96";
+import { Board, Color as NativeColor, ensureMagicTablesLoaded, ensureZobristLoaded, zobristTablesLoaded } from "gigachess";
 import type { EngineAdapter } from "../engine-adapter.js";
 import type { PackedMove, PieceType, SquareIndex, ZobristKey } from "../types.js";
 import { Color, NULL_MOVE_WORD } from "../types.js";
