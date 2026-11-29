@@ -239,6 +239,13 @@ export function createGigachessAdapter(fen?: string): EngineAdapter {
     );
   };
 
+  const load = (f?: string): void => {
+    // Construct first so a rejected FEN does not discard the old game.
+    board = new Board(f);
+    cachedFen = undefined;
+    clearHistory();
+  };
+
   return {
     makeMove,
     undo,
@@ -253,8 +260,7 @@ export function createGigachessAdapter(fen?: string): EngineAdapter {
     isGameOver: () => {
       const pos = board.pos;
       return (
-        isCheckmate(pos) ||
-        isStalemate(pos) ||
+        (board.inCheck() ? isCheckmate(pos) : isStalemate(pos)) ||
         // With any pawn, rook or queen on the board, the upstream
         // insufficient-material predicate always returns false.
         ((board.pawn.lo |
@@ -269,17 +275,8 @@ export function createGigachessAdapter(fen?: string): EngineAdapter {
         isThreefoldRepetition(repetitionHistory)
       );
     },
-    load: (f: string): void => {
-      // Construct first so a rejected FEN does not discard the old game.
-      board = new Board(f);
-      cachedFen = undefined;
-      clearHistory();
-    },
-    reset: (): void => {
-      board = new Board();
-      cachedFen = undefined;
-      clearHistory();
-    },
+    load,
+    reset: () => load(),
     dispose: clearHistory,
   };
 }

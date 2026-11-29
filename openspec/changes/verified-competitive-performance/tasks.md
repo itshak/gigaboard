@@ -76,3 +76,7 @@
 - [x] PR22 479 tests pass on both runtimes; visual/FeelLab pass. EP normalization 1.65/1.58/1.67x impossible, 1.19/1.19/1.25x legal; opening terminal-state query 1.29/1.23/1.30x. Size exceeds 28 KB by 70 B.
 - [x] Simplify cursor setup: no subscription when drag disabled; set invariant premove attribute once per effect, clean captured DOM node on cleanup. Reuse cursor transition test from PR19. Remove redundant pass UCI normalization from controlled transition parser (regex already rejects pass and invalid inputs).
 - [ ] Repeat paired engine/browser benchmarks and require size gate without raising limit.
+
+- [x] b99e981: 480 tests pass, visual and FeelLab pass; 13 B over budget. Reversed A/B confirms impossible EP 1.64/1.52/1.56x, legal EP 1.15/1.30/1.09x, game-over 1.33/1.26/2.56x. Browser results mixed; no universal win claim.
+- [x] Consolidate engine load/reset, use cached Board.inCheck to select mate or stalemate predicate. Preserve failure atomicity, starting-position reset and exact repetition checks.
+- [ ] Verify latest revision against original size budget and differential tests.
