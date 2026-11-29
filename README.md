@@ -5,8 +5,8 @@
 <h1 align="center">Gigaboard</h1>
 
 <p align="center">
-  <strong>The fastest, cleanest React chessboard UI on Earth.</strong><br>
-  1:1 Chessground feature parity, zero GPL taint, 120fps GPU compositor glides, 0 drag re-renders, and instant synchronous engine integration.
+  <strong>High-performance, accessible React chessboard UI.</strong><br>
+  MIT-licensed, compositor-based animations, refs-only dragging, and synchronous GigaChess Board96 integration.
 </p>
 
 <p align="center">
@@ -22,7 +22,7 @@
 
 ## ⚡ Highlights
 
-* 🏎️ **120fps Butter-Smooth Glides**: GPU-accelerated Web Animations API (WAAPI) compositor animations with zero main-thread jank.
+* 🏎️ **Compositor-Based Glides**: GPU-accelerated Web Animations API (WAAPI) compositor animations designed to minimize main-thread work.
 * 🚀 **1 Commit Per Move & 0 Drag Commits**: Per-byte `Uint8Array(64)` subscription store via `useSyncExternalStore`. Zero React re-renders while dragging pieces.
 * 🛡️ **100% Permissive MIT License**: Engineered from the ground up as a pure React-native replacement for `chessground` without restrictive GPL/AGPL viral licensing.
 * 🎯 **Instant Synchronous Engine**: Backed by `gigachess` (`createGigachessAdapter`) — zero WASM lag, sub-millisecond frame-0 render without blank screen flashes.
@@ -102,7 +102,24 @@ export function OnlineGame({ initialFen, onPlayerMove }) {
 
 ## 📊 Comparison: Gigaboard vs Alternatives
 
-Measured under Chromium on Apple Silicon (4× CPU throttle, 40-ply Sicilian Najdorf):
+### Verified 1.8.0 candidate — November 2026
+
+The [cross-platform CI comparison](https://github.com/itshak/gigaboard/actions/runs/46301819822) uses validated positions in headless Chromium on Linux, Windows and macOS, at native and 4× CPU throttling. Lower task time is better.
+
+| Workload (rank, native CPU) | Linux | Windows | macOS |
+|---|---:|---:|---:|
+| Programmatic moves | **1/3** | **1/3** | **1/3** |
+| Mouse dragging | **1/3** | **1/3** | **1/3** |
+| Animated updates (120 ms) | **1/3** | 2/3 | **1/3** |
+| Controlled FEN positions | 3/7 | 3/7 | 4/7 |
+| Eight-board updates, excluding verification | 3/6 | 3/6 | 2/7 |
+| Mounting | 4/7 | 4/7 | 5/7 |
+
+Programmatic moves and mouse dragging also rank first in all six 4× and native configurations. The interactive comparison includes GigaBoard, Chessground and react-chessboard; the larger workloads include Lightsquare, cm-chessboard, chessiro and UltraChess. Incomplete first-check updates are not ranked. Lightsquare and Chessground remain faster for several controlled-rendering and mounting workloads. These are browser task timings, not input-to-photon measurements or proof of native 120 Hz performance. See [Board96 migration benchmarks](docs/native-board96-migration.md) for paired 0.6.0 vs 0.7.0 ratios and limitations.
+
+### Historical architecture and resource comparison
+
+Earlier Chromium measurements on Apple Silicon (4× CPU throttle, 40-ply Sicilian Najdorf); not remeasured for this release:
 
 | Feature / Metric | 🚀 **Gigaboard** | 📦 **`react-chessboard`** | ♟️ **`chessground`** |
 |---|---|---|---|

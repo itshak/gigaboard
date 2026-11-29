@@ -103,3 +103,6 @@
 - [x] Released 0.7.0 PR28: 488 tests pass on both runtimes, typecheck, visual, FeelLab and 27.77 kB size pass. ABBA results documented in docs/native-board96-migration.md. Lint import ordering only failure.
 - [x] Fix import ordering and refine native castling normalization (avoid role/color checks on ordinary moves), terminal draw short-circuit, EP FEN normalization without split/join. Avoid materializing lazy descriptors for silent confirmations and disabled animations while preserving drag-skip and capture-feedback semantics.
 - [ ] Re-run CI and paired 0.6.0 comparison; verify descriptor-read avoidance test and existing sound/castling fixtures. Do not claim gains for latest changes until measured.
+
+- [x] Final candidate 464a130: full CI incl. lint/typecheck/unit/package inspection, size, visual and FeelLab green. All three ABBA and competitive jobs green. Record final ratios and limitations in migration docs; update README without unsupported fastest/120 Hz claims.
+- [x] Select cumulative native Board96 implementation for release; retain validated renderer reuse, snapshot/store, input and audio correctness changes. Exclude rejected rank batching, lightweight grid and mixed image-wrapper experiment. Native host acceptance and broader competitive superiority remain follow-up goals, not release claims.

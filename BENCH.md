@@ -1,3 +1,13 @@
+## 1.8.0 verified competitive performance — November 29, 2026
+
+See [the released Board96 integration comparison](docs/native-board96-migration.md)
+for counterbalanced 0.6.0 vs 0.7.0 results, including regressions.
+The [final candidate CI matrix](https://github.com/itshak/gigaboard/actions/runs/46301819822)
+contains raw distributions and correctness-qualified competitive browser runs.
+Historical numbers below are retained as historical evidence, not 1.8.0 results.
+
+---
+
 ## Closed GigaBoard / BlindBase board-feel phase — 2026-11-08
 
 The speed-perception phase is accepted and archived; the FeelLab **browser**

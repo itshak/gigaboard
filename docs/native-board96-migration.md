@@ -52,3 +52,34 @@ All paired jobs passed (run 46300375899). Both Bun and Node passed
 488 tests, visual and FeelLab passed, bundle 27.77 kB. Lint failed
 only import ordering, corrected in subsequent revision. Browser
 results are workload-specific; do not claim universal improvements.
+
+### Final refinement candidate (464a130)
+
+Same counterbalanced reference, geometric mean speedup (higher is better).
+[Raw CI evidence](https://github.com/itshak/gigaboard/actions/runs/46301819822).
+
+| Workload | Linux | Windows | macOS |
+| --- | ---: | ---: | ---: |
+| Read board | 4.374 | 6.626 | 4.266 |
+| Legal moves all | 2.135 | 2.085 | 1.740 |
+| Legal moves e2 | 2.192 | 2.227 | 1.936 |
+| Model move + undo | 1.270 | 1.260 | 1.280 |
+| Rejected illegal own-piece move | 2.801 | 2.714 | 3.055 |
+| Subscribed move + undo | 1.208 | 1.252 | 1.015 |
+| Controlled position task, 1x | 1.069 | 1.097 | 1.025 |
+| Controlled position task, 4x | 1.111 | 1.152 | 1.170 |
+| Isolated 8-board update, 1x | 1.055 | 1.020 | 1.026 |
+| Isolated 8-board update, 4x | 1.050 | 0.992 | 1.288 |
+| Mount | 0.967 | 0.982 | 0.885 |
+| Trusted drag, 1x | 1.024 | 0.979 | 0.420 |
+| Trusted drag, 4x | 1.010 | 1.034 | 1.509 |
+| Impossible EP load | 0.827 | 0.833 | 0.882 |
+| Game-over query | 0.929 | 0.986 | 0.892 |
+| Cached FEN read | 0.397 | 0.858 | 0.865 |
+
+The macOS drag and resize numbers vary substantially between runs.
+The 1x drag regression in this paired comparison is not a universal
+improvement; the independent competitive run ranks GigaBoard first
+on all six drag configurations. Further native host testing is needed.
+All correctness workflows and size checks passed; all three paired
+and all three competitive jobs passed. The original budget is retained.
