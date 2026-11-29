@@ -66,3 +66,8 @@
 - [x] cfa5798 size, visual and FeelLab pass; performance and CI queued. d09e9b3 visual passes but size over by 38 B; do not stack unvalidated renderer changes.
 - [x] Add independent eight-board benchmark separating two-frame update TaskDuration from explicit placement validation TaskDuration, preserving the existing aggregate benchmark. Run every position through all-eight-board verification; report first-check completion and omit timing ranks for incomplete workloads.
 - [ ] Compare separated diagnostics across seven libraries on three operating systems; quantify validation overhead before interpreting multi-board rankings. Geometry verification methods remain heterogeneous; do not claim equivalent validation costs or native display latency.
+
+- [x] PR20 all workflows green; PR21 size passes, correctness and timing still pending. Keep engine query experiment independent on 40ff3d9.
+- [x] Review GigaChess v0.6.0 source: legalRepetitionEp checks at most two adjacent pawn origins and calls isLegal; insufficient-material predicate rejects any pawn, rook or queen. Reuse these exact guards in adapter instead of full EP move generation and material analysis on ordinary positions.
+- [x] Add differential EP edge/pin/two-candidate tests and terminal state fixtures; benchmark canonical FEN reads after load and repeated opening terminal-state queries.
+- [ ] Verify identical adapter semantics and measure paired core/browser workloads; retain original size limit.

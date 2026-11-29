@@ -38,6 +38,24 @@ const results = [
   }, Math.min(N, 20000)),
   measure("controlled FEN alternating", (i) => model.syncPosition({ fen: i % 2 === 0 ? next : start }), Math.min(N, 20000)),
 ];
+// Raw EP fields exercise canonical FEN serialization after engine load,
+// not merely the cached FEN read. Both no-candidate and legal EP matter.
+const rawEp = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1";
+const legalEp = "4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1";
+const probe = createGigachessAdapter();
+results.push(measure("load + normalize impossible EP FEN", () => {
+  probe.load(rawEp);
+  checksum += probe.fen().length;
+}, Math.min(N, 20000)));
+results.push(measure("load + normalize legal EP FEN", () => {
+  probe.load(legalEp);
+  checksum += probe.fen().length;
+}, Math.min(N, 20000)));
+probe.load(start);
+results.push(measure("game-over query opening position", () => {
+  if (probe.isGameOver()) throw new Error("Unexpected terminal position");
+}, Math.min(N, 20000)));
+probe.dispose();
 if (!checksum) throw new Error("Benchmark did no work");
 model.dispose();
 const report = { node: process.version, os: platform(), arch: arch(), release: release(), cpu: cpus()[0]?.model, checksum, results };

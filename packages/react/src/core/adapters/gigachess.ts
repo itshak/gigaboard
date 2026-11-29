@@ -13,6 +13,7 @@ import {
   isCheckmate,
   isFiftyMoveDraw,
   isInsufficientMaterial,
+  isLegal,
   isStalemate,
   isThreefoldRepetition,
   makeSan,
@@ -92,11 +93,20 @@ export function createGigachessAdapter(fen?: string): EngineAdapter {
     let value = board.toFen();
     const ep = board.epSquare;
     if (ep !== null) {
-      const moves = board.legalMoves(legalMoveScratch);
+      // Only two adjacent pawn origins can capture en passant.
+      // Same legality predicate as GigaChess's exact repetition EP check;
+      // avoid generating the complete move list for a FEN read.
+      const base = ep + (board.turn === 0 ? -8 : 8);
       let legalEp = false;
-      for (const word of moves) {
-        const from = word & 63;
-        if (((word >>> 6) & 63) === ep && board.roleAt(from) === 0 && (from & 7) !== (ep & 7)) {
+      for (let from = base - 1; from <= base + 1; from += 2) {
+        if (
+          from >= 0 &&
+          from < 64 &&
+          Math.abs((from & 7) - (ep & 7)) === 1 &&
+          board.roleAt(from) === 0 &&
+          board.colorAt(from) === board.turn &&
+          isLegal(board.pos, { from, to: ep })
+        ) {
           legalEp = true;
           break;
         }
@@ -245,7 +255,16 @@ export function createGigachessAdapter(fen?: string): EngineAdapter {
       return (
         isCheckmate(pos) ||
         isStalemate(pos) ||
-        isInsufficientMaterial(pos) ||
+        // With any pawn, rook or queen on the board, the upstream
+        // insufficient-material predicate always returns false.
+        ((board.pawn.lo |
+          board.pawn.hi |
+          board.rook.lo |
+          board.rook.hi |
+          board.queen.lo |
+          board.queen.hi) ===
+          0 &&
+          isInsufficientMaterial(pos)) ||
         isFiftyMoveDraw(pos) ||
         isThreefoldRepetition(repetitionHistory)
       );

@@ -257,6 +257,54 @@ describe("native execution parity with the GigaChess facade", () => {
     }
   });
 
+  it("normalizes en-passant FEN fields exactly like the facade", () => {
+    const cases = [
+      // No adjacent pawn, legal capture, pinned capture, two candidates.
+      "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1",
+      "4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1",
+      "k3r3/8/8/3pP3/8/8/8/4K3 w - d6 0 1",
+      "k3r3/8/8/2PpP3/8/8/8/4K3 w - d6 0 1",
+      "4k3/8/8/8/3Pp3/8/8/4K3 b - d3 0 1",
+      "4k3/8/8/8/Pp6/8/8/4K3 b - a3 0 1",
+      "4k3/8/8/6Pp/8/8/8/4K3 w - h6 0 1",
+      // No wraparound capture from the opposite edge.
+      "4k3/8/8/p6P/8/8/8/4K3 w - a6 0 1",
+      "4k3/8/8/8/p6P/8/8/4K3 b - h3 0 1",
+    ];
+    const engine = createGigachessAdapter();
+    try {
+      for (const fen of cases) {
+        engine.load(fen);
+        expect(engine.fen(), fen).toBe(new Chess(fen).fen());
+        expect(engine.fen(), fen).toBe(new Chess(fen).fen());
+      }
+    } finally {
+      engine.dispose();
+    }
+  });
+
+  it("keeps terminal-state parity for mate, stalemate, draws and live positions", () => {
+    const cases = [
+      "7k/6Q1/6K1/8/8/8/8/8 b - - 0 1",
+      "7k/5Q2/6K1/8/8/8/8/8 b - - 0 1",
+      "4k3/8/8/8/8/8/8/4K3 w - - 0 1",
+      "4k3/8/8/8/8/8/8/2B1K3 w - - 0 1",
+      "4k3/8/8/8/8/8/8/2N1K3 w - - 0 1",
+      "4k3/8/8/8/8/8/4P3/4K3 w - - 0 1",
+      "4k3/8/8/8/8/8/8/R3K3 w - - 100 80",
+      "4k3/8/8/8/8/8/8/R3K3 w - - 99 80",
+    ];
+    const engine = createGigachessAdapter();
+    try {
+      for (const fen of cases) {
+        engine.load(fen);
+        expect(engine.isGameOver(), fen).toBe(new Chess(fen).isGameOver());
+      }
+    } finally {
+      engine.dispose();
+    }
+  });
+
   it("preserves threefold repetition, undo, and history reset", () => {
     const engine = createGigachessAdapter();
     const cycle = [
