@@ -137,7 +137,9 @@ describe("render budget", () => {
     expect(pieces()).toHaveLength(2);
     act(() => model.load("4k3/8/8/3q4/4Q3/8/8/4K3 b - - 0 1"));
     expect(pieces()).toHaveLength(4);
-    expect(container.querySelector('[data-piece-square="d5"][data-piece-cell="11"]')).not.toBeNull();
+    expect(
+      container.querySelector('[data-piece-square="d5"][data-piece-cell="11"]'),
+    ).not.toBeNull();
     expect(container.querySelector('[data-piece-square="e4"][data-piece-cell="5"]')).not.toBeNull();
     act(() => model.reset());
     expect(pieces()).toHaveLength(32);
