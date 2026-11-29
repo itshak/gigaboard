@@ -143,6 +143,44 @@ describe("createBoardStore", () => {
     expect(calls).toEqual(["first", "late", "last", "global"]);
   });
 
+  it("preserves deduplicated subscriptions and idempotent cleanup", () => {
+    const store = createBoardStore(makeSnapshot(new Uint8Array(64)));
+    const listener = vi.fn();
+    const first = store.subscribe(listener);
+    const second = store.subscribe(listener);
+    store.commit(makeSnapshot(new Uint8Array(64)));
+    expect(listener).toHaveBeenCalledTimes(1);
+    first();
+    store.commit(makeSnapshot(new Uint8Array(64)));
+    expect(listener).toHaveBeenCalledTimes(1);
+    store.subscribe(listener);
+    first();
+    store.commit(makeSnapshot(new Uint8Array(64)));
+    expect(listener).toHaveBeenCalledTimes(2);
+    second();
+    store.commit(makeSnapshot(new Uint8Array(64)));
+    expect(listener).toHaveBeenCalledTimes(2);
+  });
+
+  it("nested commits see new subscriptions while outer iteration keeps its snapshot", () => {
+    const store = createBoardStore(makeSnapshot(new Uint8Array(64)));
+    const calls: string[] = [];
+    let nested = false;
+    let removePeer = () => {};
+    store.subscribe(() => {
+      calls.push(nested ? "nested first" : "outer first");
+      if (!nested) {
+        nested = true;
+        removePeer();
+        store.subscribe(() => calls.push("late"));
+        store.commit(makeSnapshot(new Uint8Array(64)));
+      }
+    });
+    removePeer = store.subscribe(() => calls.push("outer peer"));
+    store.commit(makeSnapshot(new Uint8Array(64)));
+    expect(calls).toEqual(["outer first", "nested first", "late", "outer peer"]);
+  });
+
   it("same Uint8Array identity across commits skips per-square diff loop", () => {
     const board = new Uint8Array(64);
     const store = createBoardStore(makeSnapshot(board));

@@ -84,3 +84,8 @@
 - [x] b5bef08 size 28,047 B (+34 B relative to b99e981); reject the latest engine load/terminal consolidation, restore verified b99e981 adapter.
 - [x] Reduce check highlight to one checked-king-square selector and one component; retain no board scan outside check, preserve position/turn/orientation and check removal. Test consecutive checked FENs, same placement and reset.
 - [ ] Verify size and benchmark paired revision. PR23 image-only experiment remains separately queued.
+
+- [x] PR22 217e42c and PR23 9fabac3: all workflows green. Engine fast-path gains reproduced (impossible EP 1.55/1.54/1.53x; legal EP 1.29/1.22/1.52x; game-over 1.39/1.28/1.59x). Browser timing remains noisy. PR23 animation task 1.10/1.04/1.04x normal, 1.06/1.01/1.07x throttled; mount 1.07/1.06/1.17x; isolated grid 0.94/1.20/1.05x normal and 0.93/1.12/1.11x throttled.
+- [x] Combine green PR22 with PR21 copy-on-write dispatch and PR23 image renderer (production and regression tests only). Combined candidate is an experiment, not a release selection.
+- [x] Counterbalanced ABBA/BAAB paired workflow on each OS, identical benchmark source, both individual speedup ratios and geometric mean, fail on missing workload or incomplete isolated grid validation. Preserve raw artifacts and 28 KB gate.
+- [ ] Evaluate combined results versus 40ff3d9; reject or isolate regressions before release.

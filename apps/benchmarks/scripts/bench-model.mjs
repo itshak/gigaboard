@@ -56,6 +56,24 @@ results.push(measure("game-over query opening position", () => {
   if (probe.isGameOver()) throw new Error("Unexpected terminal position");
 }, Math.min(N, 20000)));
 probe.dispose();
+// Model commits with the typical mix of global and square listeners.
+// Benchmark real callbacks rather than no-op dispatch to keep work observable.
+const unsubscribeGlobals = Array.from({ length: 8 }, () =>
+  model.subscribe(() => { checksum += model.getSnapshot().historyPly; }),
+);
+results.push(measure("subscribed global move + undo", () => {
+  if (model.tryMove(12, 28) === null || model.undo() === null) throw new Error("Move failed");
+}, Math.min(N, 20000)));
+const unsubscribeSquares = Array.from({ length: 64 }, (_, square) =>
+  model.subscribeSquare(square, () => { checksum += model.getSnapshot().board[square]; }),
+);
+results.push(measure("subscribed global and square move + undo", () => {
+  if (model.tryMove(12, 28) === null || model.undo() === null) throw new Error("Move failed");
+}, Math.min(N, 20000)));
+results.push(measure("subscribed global and square controlled FEN", (i) => {
+  model.syncPosition({ fen: i % 2 === 0 ? next : start });
+}, Math.min(N, 20000)));
+for (const unsubscribe of [...unsubscribeSquares, ...unsubscribeGlobals]) unsubscribe();
 if (!checksum) throw new Error("Benchmark did no work");
 model.dispose();
 const report = { node: process.version, os: platform(), arch: arch(), release: release(), cpu: cpus()[0]?.model, checksum, results };

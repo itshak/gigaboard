@@ -151,17 +151,17 @@ jobs:
           if-no-files-found: warn
           retention-days: 90
 
-  # Temporary paired experiment: compare engine query fast paths against
+  # Temporary paired experiment: compare combined candidate against
   # the preceding verified branch on the same runner.
   render-ab:
-    if: github.event_name == 'pull_request' && github.head_ref == 'perf/engine-query-fast-paths'
-    name: Engine query fast paths paired experiment (${{ matrix.os }})
+    if: github.event_name == 'pull_request' && github.head_ref == 'perf/combined-candidate'
+    name: Combined candidate ABBA experiment (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-24.04, windows-2022, macos-15]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
@@ -192,27 +192,31 @@ jobs:
       - name: Measure both revisions with identical workloads
         shell: bash
         run: |
-          mkdir -p render-ab-results/before render-ab-results/after
+          mkdir -p render-ab-results
           cp apps/benchmarks/scripts/bench-model.mjs _previous/apps/benchmarks/scripts/
           cp apps/benchmarks/src/controlled.tsx _previous/apps/benchmarks/src/
           cp apps/benchmarks/bench/playwright/{lifecycle,multi-board,verified-moves,animation-comparison,grid-isolated}.spec.ts _previous/apps/benchmarks/bench/playwright/
           cp apps/benchmarks/scripts/summarize-competitive.mjs _previous/apps/benchmarks/scripts/
-          # Both revisions use identical benchmark code and workload.
-          # Alternate the version order between operating systems to reduce
-          # systematic warm-run advantage.
-          if [ "${{ runner.os }}" = "Windows" ]; then versions="before after"; else versions="after before"; fi
+          # Within each runner, measure each revision twice with opposite
+          # order. This mitigates order effects but cannot eliminate load noise.
+          if [ "${{ runner.os }}" = "Windows" ]; then versions="after before before after"; else versions="before after after before"; fi
+          round=0
           for version in $versions; do
+            round=$((round + 1))
             if [ "$version" = "before" ]; then root="_previous"; else root="."; fi
+            out="render-ab-results/$round-$version"
+            mkdir -p "$out"
             (
               cd "$root/apps/benchmarks"
               node scripts/bench-model.mjs
               bun run bench:playwright bench/playwright/controlled-positions.spec.ts bench/playwright/verified-moves.spec.ts bench/playwright/lifecycle.spec.ts bench/playwright/multi-board.spec.ts bench/playwright/animation-comparison.spec.ts bench/playwright/grid-isolated.spec.ts --grep 'controlled (positions|lifecycle|grid) .* gigaboard|verified moves .* ultra|animated positions .* gigaboard|isolated grid .* gigaboard'
               node scripts/summarize-competitive.mjs
             )
-            cp "$root/apps/benchmarks/bench-results/model.json" "render-ab-results/$version/"
-            cp "$root/apps/benchmarks/bench-results/competitive-summary.json" "render-ab-results/$version/"
-            cp "$root/apps/benchmarks/bench-results/playwright-report.json" "render-ab-results/$version/"
+            cp "$root/apps/benchmarks/bench-results/model.json" "$out/"
+            cp "$root/apps/benchmarks/bench-results/competitive-summary.json" "$out/"
+            cp "$root/apps/benchmarks/bench-results/playwright-report.json" "$out/"
           done
+          node apps/benchmarks/scripts/summarize-paired.mjs render-ab-results
       - name: Upload paired rendering results
         if: always()
         uses: actions/upload-artifact@v4
