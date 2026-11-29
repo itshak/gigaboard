@@ -16,55 +16,207 @@ concurrency:
 
 jobs:
   bench:
-    name: Benchmarks
-    runs-on: ubuntu-latest
+    name: Core and render benchmarks (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022, macos-15]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: "1.3.10"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
       - name: Install
         run: bun install --frozen-lockfile
       - name: Build
-        run: bun run turbo build
+        run: bun run --cwd packages/react build
       - name: Bench
-        run: bun run turbo bench
+        working-directory: apps/benchmarks
+        run: bun run bench
+      - name: Model microbenchmarks
+        working-directory: apps/benchmarks
+        run: node scripts/bench-model.mjs
+      - name: Check out PR base for paired model comparison
+        if: github.event_name == 'pull_request'
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: _baseline
+      - name: Build baseline and run identical model benchmark
+        if: github.event_name == 'pull_request'
+        shell: bash
+        run: |
+          cp apps/benchmarks/scripts/bench-model.mjs _baseline/apps/benchmarks/scripts/
+          cd _baseline
+          bun install --frozen-lockfile
+          bun run --cwd packages/react build
+          cd apps/benchmarks
+          node scripts/bench-model.mjs
+          cp bench-results/model.json ../../../apps/benchmarks/bench-results/model-baseline.json
       - name: Upload bench results
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: bench-results
+          name: bench-results-${{ matrix.os }}
           path: apps/benchmarks/bench-results/
           retention-days: 90
 
   browser:
-    name: Playwright browser benchmarks
-    # Playwright 1.59.1 cannot install Chromium dependencies on Ubuntu 26.04.
-    runs-on: ubuntu-24.04
+    name: Existing Chromium benchmarks (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022, macos-15]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: "1.3.10"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
       - name: Install
         run: bun install --frozen-lockfile
       - name: Build workspace
-        run: bun run turbo build
+        run: bun run --cwd packages/react build
       - name: Install locked Chromium browser
         working-directory: apps/benchmarks
-        run: bun x playwright install --with-deps chromium
+        run: bun x playwright install chromium
+      - name: Install Linux browser system dependencies
+        if: runner.os == 'Linux'
+        working-directory: apps/benchmarks
+        run: bun x playwright install-deps chromium
       - name: Run head-to-head browser suite
         working-directory: apps/benchmarks
-        run: bun run bench:playwright
+        run: bun run bench:playwright --grep-invert "controlled positions|verified moves|controlled lifecycle|controlled grid|animated positions|isolated grid"
       - name: Upload browser benchmark JSON and traces
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: browser-bench-results
+          name: browser-bench-results-${{ matrix.os }}
           path: |
             apps/benchmarks/bench-results/
             apps/benchmarks/test-results/
           if-no-files-found: warn
           retention-days: 30
+
+
+  competitive:
+    name: Verified competitive benchmarks (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.3.10"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: bun install --frozen-lockfile
+      - run: bun run --cwd packages/react build
+      - name: Install locked Chromium
+        working-directory: apps/benchmarks
+        run: bun x playwright install chromium
+      - name: Install Linux browser system dependencies
+        if: runner.os == 'Linux'
+        working-directory: apps/benchmarks
+        run: bun x playwright install-deps chromium
+      - name: Run verified browser suite
+        working-directory: apps/benchmarks
+        run: bun run bench:playwright bench/playwright/controlled-positions.spec.ts bench/playwright/verified-moves.spec.ts bench/playwright/lifecycle.spec.ts bench/playwright/multi-board.spec.ts bench/playwright/animation-comparison.spec.ts bench/playwright/grid-isolated.spec.ts
+      - name: Summarize competitive results
+        if: always()
+        working-directory: apps/benchmarks
+        run: node scripts/summarize-competitive.mjs
+      - name: Upload raw benchmark distributions
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: competitive-bench-results-${{ matrix.os }}
+          path: |
+            apps/benchmarks/bench-results/
+            apps/benchmarks/test-results/
+          if-no-files-found: warn
+          retention-days: 90
+
+  # Temporary paired experiment: compare lazy position diff against
+  # the preceding verified branch on the same runner.
+  render-ab:
+    if: github.event_name == 'pull_request' && github.head_ref == 'perf/lazy-position-diff'
+    name: Lazy position diff paired experiment (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: 217e42c9fb1de593e045a745e901b609304a633d
+          path: _previous
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.3.10"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Build both locked versions
+        shell: bash
+        run: |
+          bun install --frozen-lockfile
+          bun run --cwd packages/react build
+          cd _previous
+          bun install --frozen-lockfile
+          bun run --cwd packages/react build
+      - name: Install locked Chromium
+        working-directory: apps/benchmarks
+        run: bun x playwright install chromium
+      - name: Install Linux browser dependencies
+        if: runner.os == 'Linux'
+        working-directory: apps/benchmarks
+        run: bun x playwright install-deps chromium
+      - name: Measure both revisions with identical workloads
+        shell: bash
+        run: |
+          mkdir -p render-ab-results/before render-ab-results/after
+          cp apps/benchmarks/scripts/bench-model.mjs _previous/apps/benchmarks/scripts/
+          cp apps/benchmarks/src/controlled.tsx _previous/apps/benchmarks/src/
+          cp apps/benchmarks/bench/playwright/{lifecycle,multi-board,verified-moves,animation-comparison,grid-isolated}.spec.ts _previous/apps/benchmarks/bench/playwright/
+          cp apps/benchmarks/scripts/summarize-competitive.mjs _previous/apps/benchmarks/scripts/
+          # Both revisions use identical benchmark code and workload.
+          # Alternate the version order between operating systems to reduce
+          # systematic warm-run advantage.
+          if [ "${{ runner.os }}" = "Windows" ]; then versions="before after"; else versions="after before"; fi
+          for version in $versions; do
+            if [ "$version" = "before" ]; then root="_previous"; else root="."; fi
+            (
+              cd "$root/apps/benchmarks"
+              node scripts/bench-model.mjs
+              bun run bench:playwright bench/playwright/controlled-positions.spec.ts bench/playwright/verified-moves.spec.ts bench/playwright/lifecycle.spec.ts bench/playwright/multi-board.spec.ts bench/playwright/animation-comparison.spec.ts bench/playwright/grid-isolated.spec.ts --grep 'controlled (positions|lifecycle|grid) .* gigaboard|verified moves .* ultra|animated positions .* gigaboard|isolated grid .* gigaboard'
+              node scripts/summarize-competitive.mjs
+            )
+            cp "$root/apps/benchmarks/bench-results/model.json" "render-ab-results/$version/"
+            cp "$root/apps/benchmarks/bench-results/competitive-summary.json" "render-ab-results/$version/"
+            cp "$root/apps/benchmarks/bench-results/playwright-report.json" "render-ab-results/$version/"
+          done
+      - name: Upload paired rendering results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: render-ab-${{ matrix.os }}
+          path: render-ab-results/
+          retention-days: 90

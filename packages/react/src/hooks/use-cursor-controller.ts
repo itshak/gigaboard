@@ -137,43 +137,21 @@ export function useCursorController(
   }, []);
 
   useEffect(() => {
-    if (model === null) return;
+    if (model === null || !allowDrag) return;
+    const el = containerRef.current;
+    if (el === null) return;
+    if (allowPremove) el.dataset["gbPremove"] = "true";
 
     // Track the last value we wrote so we only touch the DOM on change.
     // DOMStringMap deletion on an already-absent key is a no-op, but the
     // browser still serialises the call — this guard keeps the observer
     // clean in test environments.
     let lastTurn: "white" | "black" | null = null;
-    let lastPremove: boolean | null = null;
-
     const write = (): void => {
-      const el = containerRef.current;
-      if (el === null) return;
-      if (!allowDrag) {
-        // Drag is off — CSS rules won't match anything without the
-        // attribute, so pull it cleanly if it was set.
-        if (lastTurn !== null) {
-          delete el.dataset["gbTurn"];
-          lastTurn = null;
-        }
-        if (lastPremove !== null) {
-          delete el.dataset["gbPremove"];
-          lastPremove = null;
-        }
-        return;
-      }
       const turn = model.getSnapshot().turn === 0 ? "white" : "black";
       if (turn !== lastTurn) {
         el.dataset["gbTurn"] = turn;
         lastTurn = turn;
-      }
-      if (allowPremove !== lastPremove) {
-        if (allowPremove) {
-          el.dataset["gbPremove"] = "true";
-        } else {
-          delete el.dataset["gbPremove"];
-        }
-        lastPremove = allowPremove;
       }
     };
 
@@ -181,11 +159,8 @@ export function useCursorController(
     const unsubscribe = model.subscribe(write);
     return () => {
       unsubscribe();
-      const el = containerRef.current;
-      if (el !== null) {
-        delete el.dataset["gbTurn"];
-        delete el.dataset["gbPremove"];
-      }
+      delete el.dataset["gbTurn"];
+      delete el.dataset["gbPremove"];
     };
   }, [model, containerRef, allowDrag, allowPremove]);
 }

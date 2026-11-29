@@ -67,6 +67,9 @@ function injectLastMoveStyles(): void {
   background: transparent;
   pointer-events: none;
 }
+[data-gb-view-only] > [role="grid"] > [data-gb-square]:not([data-gb-last-move])::after {
+  content: none;
+}
 [data-gb-square][data-gb-last-move]::after {
   background: var(--gb-last-move);
 }

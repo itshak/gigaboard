@@ -94,6 +94,7 @@ export interface SquareCentre {
 export interface GbBench {
   readonly ready: Promise<void>;
   readonly library: "ultra" | "rcb" | "cg";
+  position(): string;
   playMove(from: string, to: string): Promise<void>;
   dragFromTo(from: string, to: string, steps?: number): Promise<void>;
   /**

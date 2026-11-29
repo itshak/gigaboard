@@ -107,8 +107,11 @@ export function App() {
     const api: GbBench = {
       library: "ultra",
       ready: readyRef.current?.promise ?? Promise.resolve(),
+      position: () => model.engine.fen().split(" ")[0]!,
       async playMove(from, to) {
-        model.tryMove(sqIndex(from), sqIndex(to));
+        if (model.tryMove(sqIndex(from), sqIndex(to)) === null) {
+          throw new Error(`Illegal benchmark move: ${from}-${to}`);
+        }
         await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(null))));
       },
       async dragFromTo(from, to, steps = 32) {

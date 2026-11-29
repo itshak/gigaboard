@@ -45,8 +45,8 @@ export interface BoardStore {
 export function createBoardStore(initial: BoardSnapshot): BoardStore {
   let snapshot: BoardSnapshot = initial;
   const globalListeners = new Set<Listener>();
-  // 64 slots; lazily allocated per square on first subscriber.
-  const squareListeners: Array<Set<Listener> | undefined> = new Array(64);
+  // Sparse, initially empty: image-only boards have no square subscriptions.
+  const squareListeners: Array<Set<Listener> | undefined> = [];
 
   const notify = (set: Set<Listener>): void => {
     // Snapshot the iteration set before firing. A listener that unsubscribes
@@ -56,22 +56,7 @@ export function createBoardStore(initial: BoardSnapshot): BoardStore {
 
   const getSnapshot = (): BoardSnapshot => snapshot;
 
-  const subscribe = (listener: Listener): Unsubscribe => {
-    globalListeners.add(listener);
-    let alive = true;
-    return () => {
-      if (!alive) return;
-      alive = false;
-      globalListeners.delete(listener);
-    };
-  };
-
-  const subscribeSquare = (index: SquareIndex, listener: Listener): Unsubscribe => {
-    let set = squareListeners[index];
-    if (!set) {
-      set = new Set();
-      squareListeners[index] = set;
-    }
+  const subscribeTo = (set: Set<Listener>, listener: Listener): Unsubscribe => {
     set.add(listener);
     let alive = true;
     return () => {
@@ -81,6 +66,14 @@ export function createBoardStore(initial: BoardSnapshot): BoardStore {
     };
   };
 
+  const subscribe = (listener: Listener): Unsubscribe => subscribeTo(globalListeners, listener);
+
+  const subscribeSquare = (index: SquareIndex, listener: Listener): Unsubscribe => {
+    const set = squareListeners[index] ?? new Set<Listener>();
+    squareListeners[index] = set;
+    return subscribeTo(set, listener);
+  };
+
   const commit = (next: BoardSnapshot): void => {
     if (next === snapshot) return;
     const prev = snapshot;
@@ -88,12 +81,10 @@ export function createBoardStore(initial: BoardSnapshot): BoardStore {
 
     const prevBoard = prev.board;
     const nextBoard = next.board;
-    if (prevBoard !== nextBoard) {
+    if (squareListeners.length > 0 && prevBoard !== nextBoard) {
       for (let i = 0; i < 64; i++) {
-        if (prevBoard[i] !== nextBoard[i]) {
-          const set = squareListeners[i];
-          if (set && set.size > 0) notify(set);
-        }
+        const set = squareListeners[i];
+        if (set && set.size > 0 && prevBoard[i] !== nextBoard[i]) notify(set);
       }
     }
     if (globalListeners.size > 0) notify(globalListeners);

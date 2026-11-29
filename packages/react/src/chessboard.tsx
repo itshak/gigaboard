@@ -32,21 +32,28 @@ import { LiveRegion } from "./components/live-region.js";
 import { PieceLayer } from "./components/piece-layer.js";
 import { PremoveLayer } from "./components/premove-layer.js";
 import { PromotionOverlay } from "./components/promotion-overlay.js";
+import { ReusedImageLayer } from "./components/reused-image-layer.js";
 import { StaticPieceLayer } from "./components/static-piece-layer.js";
 import {
   type BoardCell,
   colorOf,
   isEmptyCell,
-  isNullMoveUci,
   type PieceType,
   pieceTypeOf,
   type SquareIndex,
 } from "./core/index.js";
 import { defaultArrowColors, defaultTheme } from "./default-theme.js";
 import { parseFenPlacement } from "./fen.js";
-import { AnimationRunner } from "./hooks/use-animation.js";
+import {
+  AnimationRunner,
+  animateGlide,
+  DEFAULT_DURATION_MS,
+  DEFAULT_EASING,
+  deltaFromTo,
+  prefersReducedMotion,
+} from "./hooks/use-animation.js";
 import { useArrowGesture } from "./hooks/use-arrow-gesture.js";
-import { useClickToMove } from "./hooks/use-click-to-move.js";
+import { wouldPromote as movePromotesPawn, useClickToMove } from "./hooks/use-click-to-move.js";
 import { useCursorController } from "./hooks/use-cursor-controller.js";
 import { useDrag } from "./hooks/use-drag.js";
 import { useHoverSquare } from "./hooks/use-hover-square.js";
@@ -56,8 +63,9 @@ import { type MoveHapticOptions, useMoveHaptics } from "./hooks/use-move-haptics
 import { type MoveSoundOptions, useMoveSound } from "./hooks/use-move-sound.js";
 import { useSelectionController } from "./hooks/use-selection-controller.js";
 import { inferControlledFeedbackDescriptors } from "./lib/controlled-feedback.js";
-import { getSquareAtPoint } from "./lib/geometry.js";
+import { getSquareAtPoint, queryPieceAt, squareOf } from "./lib/geometry.js";
 import { classifyMoveFeedback } from "./lib/move-feedback.js";
+import { imagePieceUrls } from "./pieces/create-image-piece-set.js";
 import { defaultPieces } from "./pieces/default-pieces.js";
 import type {
   AnimationOptions,
@@ -77,36 +85,10 @@ interface PendingPromotion {
   readonly cancel: () => void;
 }
 
-/** Interior colour-of from a cell code. Empty cell returns `0` defensively. */
-function colorOfCell(cell: number): 0 | 1 {
-  return (cell > 6 ? 1 : 0) as 0 | 1;
-}
-
-/** Is `(from → to)` a pawn promotion given the current position? */
-function movePromotesPawn(fromCell: number, to: SquareIndex): boolean {
-  if (fromCell === 0) return false;
-  const pieceType = (fromCell - 1) % 6;
-  if (pieceType !== 0 /* Pawn */) return false;
-  const toRank = to >> 3;
-  return toRank === 0 || toRank === 7;
-}
-
 /** Flash duration — must outlive the WAAPI animation in IllegalFlashLayer. */
 const ILLEGAL_FLASH_HOLD_MS = 320;
 
-const DEFAULT_POSITION_SYNC_DURATION_MS = 60;
-const DEFAULT_POSITION_SYNC_EASING = "cubic-bezier(0.22, 0.61, 0.36, 1)";
 const UCI_TRANSITION_RE = /^([a-h][1-8])([a-h][1-8])([nbrq])?$/i;
-
-/**
- * A pass is spelled `"0000"` in UCI. It never matches {@link UCI_TRANSITION_RE}
- * — there is no square to glide between — so the transition contributes no
- * square animations and no feedback descriptor. Recognised explicitly rather
- * than left to fall through on the regex miss, so the intent is pinned.
- */
-function isNullTransition(transition: PositionTransition): boolean {
-  return isNullMoveUci(transition.uci);
-}
 
 interface SquareTransition {
   readonly from: string;
@@ -123,50 +105,6 @@ interface FeedbackDescriptor {
   readonly kind: string;
 }
 
-function prefersReducedMotion(): boolean {
-  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
-    return false;
-  }
-  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-}
-
-function cancelElementAnimations(element: HTMLElement): void {
-  if (typeof element.getAnimations !== "function") return;
-  for (const anim of element.getAnimations()) anim.cancel();
-}
-
-function queryPieceAt(container: HTMLElement, square: string): HTMLElement | null {
-  return container.querySelector<HTMLElement>(`[data-piece-square="${square}"]`);
-}
-
-function squareIndexOfName(square: string): SquareIndex {
-  const file = square.charCodeAt(0) - 0x61;
-  const rank = Number(square[1]) - 1;
-  return ((rank << 3) | file) as SquareIndex;
-}
-
-function deltaFromSquareNames(
-  from: string,
-  to: string,
-  squareSize: number,
-  orientation: Orientation,
-): { dx: number; dy: number } {
-  const fromIndex = squareIndexOfName(from);
-  const toIndex = squareIndexOfName(to);
-  const fromFile = fromIndex & 7;
-  const fromRank = fromIndex >> 3;
-  const toFile = toIndex & 7;
-  const toRank = toIndex >> 3;
-  const fromCol = orientation === "white" ? fromFile : 7 - fromFile;
-  const fromRow = orientation === "white" ? 7 - fromRank : fromRank;
-  const toCol = orientation === "white" ? toFile : 7 - toFile;
-  const toRow = orientation === "white" ? 7 - toRank : toRank;
-  return {
-    dx: (fromCol - toCol) * squareSize,
-    dy: (fromRow - toRow) * squareSize,
-  };
-}
-
 function castleRookTransition(from: string, to: string): SquareTransition | null {
   const fromFile = from.charCodeAt(0);
   const toFile = to.charCodeAt(0);
@@ -181,8 +119,7 @@ function castleRookTransition(from: string, to: string): SquareTransition | null
 }
 
 function transitionSquares(transition: PositionTransition): SquareTransition[] {
-  // A pass moves nothing: no square animations.
-  if (isNullTransition(transition)) return [];
+  // The coordinate-only regex rejects pass UCI ("0000").
   const parsed = UCI_TRANSITION_RE.exec(transition.uci.trim().toLowerCase());
   if (parsed === null) return [];
 
@@ -198,17 +135,12 @@ function transitionSquares(transition: PositionTransition): SquareTransition[] {
 }
 
 function parseTransitionMove(transition: PositionTransition): ParsedTransitionMove | null {
-  // A pass has no from/to; reporting `null` keeps it out of capture /
-  // promotion / castle classification.
-  if (isNullTransition(transition)) return null;
+  // A pass has no from/to and does not match the coordinate regex.
   const parsed = UCI_TRANSITION_RE.exec(transition.uci.trim().toLowerCase());
   if (parsed === null) return null;
-  const from = parsed[1];
-  const to = parsed[2];
-  if (from === undefined || to === undefined) return null;
   return {
-    from: squareIndexOfName(from),
-    to: squareIndexOfName(to),
+    from: squareOf(parsed[1]!)!,
+    to: squareOf(parsed[2]!)!,
     promotion: parsed[3] ?? null,
   };
 }
@@ -281,8 +213,10 @@ function schedulePositionAnimation(
   transitions: readonly SquareTransition[],
   options: Required<AnimationOptions>,
   orientation: Orientation,
+  stillCurrent: () => boolean,
 ): void {
   const animate = (): void => {
+    if (!stillCurrent()) return;
     const rect = container.getBoundingClientRect();
     const squareSize = rect.width / 8;
     if (squareSize <= 0) return;
@@ -290,14 +224,15 @@ function schedulePositionAnimation(
     for (const item of transitions) {
       const piece = queryPieceAt(container, item.to);
       if (piece === null || typeof piece.animate !== "function") continue;
-      const { dx, dy } = deltaFromSquareNames(item.from, item.to, squareSize, orientation);
+      const { dx, dy } = deltaFromTo(
+        squareOf(item.from)!,
+        squareOf(item.to)!,
+        squareSize,
+        orientation,
+      );
       if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) continue;
 
-      cancelElementAnimations(piece);
-      piece.animate(
-        [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "translate(0, 0)" }],
-        { duration: options.durationMs, easing: options.easing, fill: "none" },
-      );
+      animateGlide(piece, dx, dy, options.durationMs, options.easing);
     }
   };
 
@@ -311,6 +246,7 @@ function schedulePositionAnimation(
 function syncPositionFen(
   game: NonNullable<ChessboardProps["game"]>,
   targetFen: string,
+  positionChanged: boolean,
   transition: PositionTransition | null | undefined,
   managedArrows: ChessboardProps["managedArrows"],
   preserveUserArrows: boolean | undefined,
@@ -318,9 +254,8 @@ function syncPositionFen(
   animation: AnimationOptions | undefined,
   orientation: Orientation,
 ): boolean {
-  const positionChanged = game.engine.fen() !== targetFen;
-  const durationMs = animation?.durationMs ?? DEFAULT_POSITION_SYNC_DURATION_MS;
-  const easing = animation?.easing ?? DEFAULT_POSITION_SYNC_EASING;
+  const durationMs = animation?.durationMs ?? DEFAULT_DURATION_MS;
+  const easing = animation?.easing ?? DEFAULT_EASING;
   const shouldAnimate =
     positionChanged &&
     transition !== null &&
@@ -352,7 +287,14 @@ function syncPositionFen(
   }
 
   if (transitions.length > 0 && container !== null) {
-    schedulePositionAnimation(container, transitions, { durationMs, easing }, orientation);
+    const board = game.getSnapshot().board;
+    schedulePositionAnimation(
+      container,
+      transitions,
+      { durationMs, easing },
+      orientation,
+      () => game.getSnapshot().board === board,
+    );
   }
   return positionChanged;
 }
@@ -422,6 +364,7 @@ export function Chessboard(props: ChessboardProps) {
   // call site — makes the blast radius of `viewOnly` explicit, keeps
   // dependency arrays stable, and means the branch is evaluated once
   // per render instead of once per consumer.
+  const reusableUrls = viewOnly || animation?.durationMs === 0 ? imagePieceUrls(pieces) : undefined;
   const dragEnabled = allowDrag && !viewOnly;
   const arrowGestureEnabled = allowDrawingArrows && !viewOnly;
   const clickToMoveEnabled = !viewOnly;
@@ -510,6 +453,7 @@ export function Chessboard(props: ChessboardProps) {
         syncPositionFen(
           game,
           positionFen,
+          false,
           positionTransition,
           managedArrows,
           preserveUserArrowsOnPositionSync,
@@ -522,6 +466,7 @@ export function Chessboard(props: ChessboardProps) {
       // speculative tryMove time. Repeated arrow/visual renders have the
       // same positionFen and therefore cannot replay the cue.
       if (
+        soundOptions.enabled !== false &&
         soundOptions.trigger === "position" &&
         previousFeedbackFen !== null &&
         previousFeedbackFen !== positionFen
@@ -540,6 +485,7 @@ export function Chessboard(props: ChessboardProps) {
     const positionChanged = syncPositionFen(
       game,
       positionFen,
+      true,
       positionTransition,
       managedArrows,
       preserveUserArrowsOnPositionSync,
@@ -553,32 +499,39 @@ export function Chessboard(props: ChessboardProps) {
       return;
     }
 
+    if (soundOptions.enabled === false && hapticOptions.enabled === false) return;
     const snapshot = game.getSnapshot();
     const feedbackDescriptors =
       controlledFeedbackDescriptors(positionTransition, previousSnapshot.board, snapshot.board) ??
       game.lastAnimations;
     const feedbackSnapshot =
       positionTransition?.direction === "backward" ? previousSnapshot : snapshot;
-    triggerMoveSound(
-      classifyMoveFeedback(
-        feedbackDescriptors,
-        feedbackSnapshot,
-        soundOptions.perspective,
-        soundOptions.cuePolicy,
-      ),
-    );
-    triggerMoveHaptic(
-      classifyMoveFeedback(feedbackDescriptors, feedbackSnapshot, hapticOptions.perspective),
-    );
+    if (soundOptions.enabled !== false) {
+      triggerMoveSound(
+        classifyMoveFeedback(
+          feedbackDescriptors,
+          feedbackSnapshot,
+          soundOptions.perspective,
+          soundOptions.cuePolicy,
+        ),
+      );
+    }
+    if (hapticOptions.enabled !== false) {
+      triggerMoveHaptic(
+        classifyMoveFeedback(feedbackDescriptors, feedbackSnapshot, hapticOptions.perspective),
+      );
+    }
   }, [
     animation,
     game,
+    hapticOptions.enabled,
     hapticOptions.perspective,
     positionFen,
     positionTransition,
     managedArrows,
     preserveUserArrowsOnPositionSync,
     orientation,
+    soundOptions.enabled,
     soundOptions.perspective,
     soundOptions.cuePolicy,
     soundOptions.trigger,
@@ -681,7 +634,7 @@ export function Chessboard(props: ChessboardProps) {
     (from: SquareIndex, to: SquareIndex): void => {
       if (game === null) return;
       const fromCell = game.getSnapshot().board[from] ?? 0;
-      const color = colorOfCell(fromCell);
+      const color = colorOf(fromCell as BoardCell);
 
       const completeMove = (piece: PieceType): void => {
         const played = game.tryMove(from, to, piece);
@@ -842,7 +795,7 @@ export function Chessboard(props: ChessboardProps) {
       if (game === null) return;
       const snap = game.getSnapshot();
       const fromCell = snap.board[from] ?? 0;
-      const pieceColour = colorOfCell(fromCell);
+      const pieceColour = colorOf(fromCell as BoardCell);
 
       // Not our turn? Queue as a premove if allowed; otherwise reject with
       // the same red flash any other illegal move gets. Silently dropping
@@ -1030,7 +983,17 @@ export function Chessboard(props: ChessboardProps) {
         <ArrowsLayer model={game} orientation={orientation} palette={palette} below />
       ) : null}
       {game !== null ? (
-        <PieceLayer model={game} orientation={orientation} pieces={pieces} />
+        reusableUrls !== undefined ? (
+          <ReusedImageLayer
+            model={game}
+            orientation={orientation}
+            pieces={pieces}
+            urls={reusableUrls}
+            animated={animation?.durationMs !== 0}
+          />
+        ) : (
+          <PieceLayer model={game} orientation={orientation} pieces={pieces} />
+        )
       ) : fallbackBoard !== null ? (
         <StaticPieceLayer board={fallbackBoard} orientation={orientation} pieces={pieces} />
       ) : null}
@@ -1043,10 +1006,11 @@ export function Chessboard(props: ChessboardProps) {
           runtime={animationRuntime}
         />
       ) : null}
-      <DragLayer ref={dragLayerRef} pieces={pieces} />
+      {dragEnabled && game !== null ? <DragLayer ref={dragLayerRef} pieces={pieces} /> : null}
       {game !== null ? (
         <ArrowsLayer
           ref={arrowsLayerRef}
+          previewEnabled={arrowGestureEnabled}
           model={game}
           orientation={orientation}
           palette={palette}

@@ -17,38 +17,20 @@
  * snapshot so no extra engine call is required.
  */
 
-import { useMemo } from "react";
-import { type BoardModel, decodePackedMove, type PackedMove } from "../core/index.js";
+import { memo, useMemo } from "react";
+import {
+  type BoardModel,
+  decodePackedMove,
+  type PackedMove,
+  type SquareIndex,
+} from "../core/index.js";
 import { useBoardSlice } from "../hooks/use-board-subscription.js";
-
-/** 0-indexed square → algebraic (`"e4"`). */
-function algebraicOf(index: number): string {
-  const file = index & 7;
-  const rank = index >> 3;
-  return `${String.fromCharCode(0x61 + file)}${rank + 1}`;
-}
+import { algebraicOf } from "../lib/geometry.js";
+import { pieceLabel } from "../pieces/create-image-piece-set.js";
 
 /** Readable piece name for a board cell. Empty cell returns `"piece"`. */
 function pieceName(cell: number): string {
-  if (cell === 0) return "piece";
-  const color = cell > 6 ? "black" : "white";
-  const type = (cell - 1) % 6;
-  switch (type) {
-    case 0:
-      return `${color} pawn`;
-    case 1:
-      return `${color} knight`;
-    case 2:
-      return `${color} bishop`;
-    case 3:
-      return `${color} rook`;
-    case 4:
-      return `${color} queen`;
-    case 5:
-      return `${color} king`;
-    default:
-      return `${color} piece`;
-  }
+  return cell === 0 ? "piece" : pieceLabel(cell) || (cell > 6 ? "black piece" : "white piece");
 }
 
 /** Build the announcement string from the last packed move + board state. */
@@ -71,8 +53,8 @@ function announcementFor(
   // Post-move board[to] holds the piece that just moved (or promoted to).
   const landed = board[to] ?? 0;
   const name = pieceName(landed);
-  const fromSq = algebraicOf(from);
-  const toSq = algebraicOf(to);
+  const fromSq = algebraicOf(from as SquareIndex);
+  const toSq = algebraicOf(to as SquareIndex);
 
   if (kind === "promotion" && promotion !== null) {
     const promoted =
@@ -119,7 +101,7 @@ export interface LiveRegionProps {
  * visually-hidden `aria-live="polite"` region with a human-readable
  * description of the most recent move.
  */
-export function LiveRegion({ model }: LiveRegionProps) {
+export const LiveRegion = memo(function LiveRegion({ model }: LiveRegionProps) {
   // Subscribe to `lastMove` only. The board bytes relevant to the
   // announcement (the `to` square) are read lazily inside the memo via
   // `getSnapshot()`, so we never wake on unrelated commits (arrow draw,
@@ -150,4 +132,4 @@ export function LiveRegion({ model }: LiveRegionProps) {
       {message}
     </div>
   );
-}
+});

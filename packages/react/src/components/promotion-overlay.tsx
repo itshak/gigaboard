@@ -29,6 +29,7 @@ import {
   type SquareIndex,
 } from "../core/index.js";
 import { CSS_VARS } from "../default-theme.js";
+import { algebraicOf, positionOf } from "../lib/geometry.js";
 import type { Orientation, PieceRenderer } from "../types.js";
 
 /** Props for {@link PromotionOverlay}. */
@@ -41,21 +42,6 @@ export interface PromotionOverlayProps {
   readonly onSelect: (piece: PieceType) => void;
   readonly onCancel: () => void;
   readonly getPromotionPieceAriaLabel?: ((piece: PieceType, color: Color) => string) | undefined;
-}
-
-/** Pixel position of a square within the board, as `{ x%, y% }`. */
-function positionOf(
-  index: SquareIndex,
-  orientation: Orientation,
-): {
-  x: number;
-  y: number;
-} {
-  const file = index & 7;
-  const rank = index >> 3;
-  const col = orientation === "white" ? file : 7 - file;
-  const row = orientation === "white" ? 7 - rank : rank;
-  return { x: col * 12.5, y: row * 12.5 };
 }
 
 /** Order pieces offer (Chess.com order: Queen, Knight, Rook, Bishop). */
@@ -279,12 +265,6 @@ function pieceName(t: PieceType): string {
     default:
       return "Piece";
   }
-}
-
-function algebraicOf(index: SquareIndex): string {
-  const file = index & 7;
-  const rank = index >> 3;
-  return `${String.fromCharCode(0x61 + file)}${rank + 1}`;
 }
 
 // Prevent an unused-import warning when CSS_VARS is only referenced in docs.

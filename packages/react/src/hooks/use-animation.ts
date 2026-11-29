@@ -32,46 +32,33 @@
 
 import { type ReactNode, type RefObject, useLayoutEffect, useRef } from "react";
 import type { AnimDescriptor, BoardModel, SquareIndex } from "../core/index.js";
+import { algebraicOf, queryPieceAt } from "../lib/geometry.js";
 import type { AnimationOptions, Orientation } from "../types.js";
 import { useBoardSlice } from "./use-board-subscription.js";
 
-const DEFAULT_DURATION_MS = 60;
-const DEFAULT_EASING = "cubic-bezier(0.22, 0.61, 0.36, 1)";
-
-/** Algebraic name `"e2"` from a square index. */
-function algebraicOf(index: SquareIndex): string {
-  const file = index & 7;
-  const rank = index >> 3;
-  return `${String.fromCharCode(0x61 + file)}${rank + 1}`;
-}
+export const DEFAULT_DURATION_MS = 60;
+export const DEFAULT_EASING = "cubic-bezier(0.22, 0.61, 0.36, 1)";
 
 /**
  * Compute the pixel delta from `to` back to `from` in board coordinates.
  * In an orientation-flipped board, the sign of both axes flips together so
  * the helper just needs to know the square size and the two raw indices.
  */
-function deltaFromTo(
+export function deltaFromTo(
   from: SquareIndex,
   to: SquareIndex,
   squareSize: number,
   orientation: Orientation,
 ): { dx: number; dy: number } {
-  const fromFile = from & 7;
-  const fromRank = from >> 3;
-  const toFile = to & 7;
-  const toRank = to >> 3;
-  const fromCol = orientation === "white" ? fromFile : 7 - fromFile;
-  const fromRow = orientation === "white" ? 7 - fromRank : fromRank;
-  const toCol = orientation === "white" ? toFile : 7 - toFile;
-  const toRow = orientation === "white" ? 7 - toRank : toRank;
+  const step = orientation === "white" ? squareSize : -squareSize;
   return {
-    dx: (fromCol - toCol) * squareSize,
-    dy: (fromRow - toRow) * squareSize,
+    dx: ((from & 7) - (to & 7)) * step,
+    dy: ((to >> 3) - (from >> 3)) * step,
   };
 }
 
 /** Cancel any running WAAPI animation on `element`. */
-function cancelAnimations(element: Element): void {
+export function cancelAnimations(element: Element): void {
   // `getAnimations` is standard but may be absent in reduced test envs.
   if (typeof element.getAnimations !== "function") return;
   for (const anim of element.getAnimations()) anim.cancel();
@@ -81,7 +68,7 @@ function cancelAnimations(element: Element): void {
  * Read `prefers-reduced-motion: reduce`. Returns `false` in non-browser
  * environments (e.g. during SSR).
  */
-function prefersReducedMotion(): boolean {
+export function prefersReducedMotion(): boolean {
   if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
     return false;
   }
@@ -93,7 +80,7 @@ function prefersReducedMotion(): boolean {
  * destination. `element` is the destination `PieceSlot` wrapper — the same
  * one the `PieceLayer` renders.
  */
-function animateGlide(
+export function animateGlide(
   element: HTMLElement,
   dx: number,
   dy: number,
@@ -166,21 +153,15 @@ function runAnimations(
       case "capture":
       case "en-passant":
       case "promotion": {
-        const toEl = container.querySelector<HTMLElement>(
-          `[data-piece-square="${algebraicOf(d.to)}"]`,
-        );
+        const toEl = queryPieceAt(container, algebraicOf(d.to));
         if (toEl === null) break;
         const { dx, dy } = deltaFromTo(d.from, d.to, sqSize, orientation);
         animateGlide(toEl, dx, dy, duration, easing);
         break;
       }
       case "castle": {
-        const kingEl = container.querySelector<HTMLElement>(
-          `[data-piece-square="${algebraicOf(d.kingTo)}"]`,
-        );
-        const rookEl = container.querySelector<HTMLElement>(
-          `[data-piece-square="${algebraicOf(d.rookTo)}"]`,
-        );
+        const kingEl = queryPieceAt(container, algebraicOf(d.kingTo));
+        const rookEl = queryPieceAt(container, algebraicOf(d.rookTo));
         if (kingEl !== null) {
           const { dx, dy } = deltaFromTo(d.kingFrom, d.kingTo, sqSize, orientation);
           animateGlide(kingEl, dx, dy, duration, easing);
@@ -252,7 +233,7 @@ export function AnimationRunner({
       return;
     }
 
-    const effectiveDuration = prefersReducedMotion() ? 0 : duration;
+    const effectiveDuration = duration <= 0 || prefersReducedMotion() ? 0 : duration;
     if (effectiveDuration <= 0) return;
 
     runAnimations(descriptors, container, orientation, effectiveDuration, easing);

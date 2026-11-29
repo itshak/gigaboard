@@ -29,24 +29,9 @@ import type { CSSProperties, ReactNode } from "react";
 import type { BoardCell, SquareIndex } from "./core/index.js";
 import { CSS_VARS, defaultTheme } from "./default-theme.js";
 import { parseFenPlacement } from "./fen.js";
+import { algebraicOf, buildSquareOrder, positionOf } from "./lib/geometry.js";
 import { defaultPieces } from "./pieces/default-pieces.js";
 import type { Orientation, PieceRenderer, Theme } from "./types.js";
-
-/* ============================================================ geometry */
-
-function algebraicOf(index: SquareIndex): string {
-  const file = index & 7;
-  const rank = index >> 3;
-  return `${String.fromCharCode(0x61 + file)}${rank + 1}`;
-}
-
-function positionOf(index: SquareIndex, orientation: Orientation): { x: number; y: number } {
-  const file = index & 7;
-  const rank = index >> 3;
-  const col = orientation === "white" ? file : 7 - file;
-  const row = orientation === "white" ? 7 - rank : rank;
-  return { x: col * 12.5, y: row * 12.5 };
-}
 
 /* ============================================================ component */
 
@@ -205,23 +190,6 @@ export function StaticChessboard(props: StaticChessboardProps): ReactNode {
 /* ======================================================== subsidiary helpers */
 
 /** Same rank-first ordering used by the interactive BoardGrid. */
-function buildSquareOrder(orientation: Orientation): SquareIndex[] {
-  const squares: SquareIndex[] = [];
-  if (orientation === "white") {
-    for (let rank = 7; rank >= 0; rank--) {
-      for (let file = 0; file < 8; file++) {
-        squares.push((rank * 8 + file) as SquareIndex);
-      }
-    }
-  } else {
-    for (let rank = 0; rank < 8; rank++) {
-      for (let file = 7; file >= 0; file--) {
-        squares.push((rank * 8 + file) as SquareIndex);
-      }
-    }
-  }
-  return squares;
-}
 
 const FILE_LETTERS = ["a", "b", "c", "d", "e", "f", "g", "h"] as const;
 

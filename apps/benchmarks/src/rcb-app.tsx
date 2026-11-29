@@ -57,13 +57,9 @@ export function RcbApp() {
     const api: GbBench = {
       library: "rcb",
       ready: readyRef.current?.promise ?? Promise.resolve(),
+      position: () => chessRef.current.fen().split(" ")[0]!,
       async playMove(from, to) {
-        try {
-          chessRef.current.move({ from, to, promotion: "q" });
-        } catch {
-          /* illegal move — silently ignore so scenarios that share a
-             script between boards don't abort early */
-        }
+        chessRef.current.move({ from, to, promotion: "q" });
         setFen(chessRef.current.fen());
         await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(null))));
       },
