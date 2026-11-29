@@ -74,6 +74,30 @@ results.push(measure("subscribed global and square controlled FEN", (i) => {
   model.syncPosition({ fen: i % 2 === 0 ? next : start });
 }, Math.min(N, 20000)));
 for (const unsubscribe of [...unsubscribeSquares, ...unsubscribeGlobals]) unsubscribe();
+results.push(measure("controlled FEN with animation descriptor read", (i) => {
+  model.syncPosition({ fen: i % 2 === 0 ? next : start });
+  checksum += model.lastAnimations.length;
+}, Math.min(N, 20000)));
+results.push(measure("move + undo with animation descriptor reads", () => {
+  if (model.tryMove(12, 28) === null) throw new Error("Move failed");
+  checksum += model.lastAnimations.length;
+  if (model.undo() === null) throw new Error("Undo failed");
+  checksum += model.lastAnimations.length;
+}, Math.min(N, 20000)));
+const moveProbe = createGigachessAdapter();
+results.push(measure("adapter legal pawn move + undo", () => {
+  if (moveProbe.makeMove(12, 28) === null || moveProbe.undo() === null) throw new Error("Move failed");
+}, Math.min(N, 20000)));
+results.push(measure("adapter legal knight move + undo", () => {
+  if (moveProbe.makeMove(6, 21) === null || moveProbe.undo() === null) throw new Error("Move failed");
+}, Math.min(N, 20000)));
+results.push(measure("adapter rejected own-piece move", () => {
+  if (moveProbe.makeMove(12, 36) !== null) throw new Error("Illegal move accepted");
+}, Math.min(N, 20000)));
+results.push(measure("adapter rejected wrong-turn move", () => {
+  if (moveProbe.makeMove(52, 36) !== null) throw new Error("Wrong-turn move accepted");
+}, Math.min(N, 20000)));
+moveProbe.dispose();
 if (!checksum) throw new Error("Benchmark did no work");
 model.dispose();
 const report = { node: process.version, os: platform(), arch: arch(), release: release(), cpu: cpus()[0]?.model, checksum, results };

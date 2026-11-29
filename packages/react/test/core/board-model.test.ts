@@ -375,6 +375,36 @@ describe("createBoardModel — animation descriptors", () => {
     expect(model.lastAnimations[0]?.kind).toBe("castle");
   });
 
+  it("materializes the most recent fallback diff on demand and keeps its identity", () => {
+    const start = model.engine.fen();
+    model.tryMove(E2, E4);
+    const moved = model.engine.fen();
+    model.load(start);
+    model.load(moved);
+    const diff = model.lastAnimations;
+    expect(diff.map((d) => d.kind)).toEqual(["disappear", "appear"]);
+    expect(model.lastAnimations).toBe(diff);
+    model.selectSquare(E4);
+    expect(model.lastAnimations).toEqual([]);
+    expect(diff).toHaveLength(2);
+  });
+
+  it("exposes the correct fallback diff inside commit notifications", () => {
+    const start = model.engine.fen();
+    model.tryMove(E2, E4);
+    const unsubscribe = model.subscribe(() => {
+      expect(model.lastAnimations).toEqual([
+        { kind: "appear", at: E2, piece: 1 },
+        { kind: "disappear", at: E4, piece: 1 },
+      ]);
+    });
+    model.load(start);
+    unsubscribe();
+    expect(model.lastAnimations).toHaveLength(2);
+    model.tryMove(E2, E4);
+    expect(model.lastAnimations[0]?.kind).toBe("move");
+  });
+
   it("uses byte-diff fallback on undo (no packed move supplied)", () => {
     model.tryMove(E2, E4);
     model.undo();

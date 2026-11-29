@@ -257,6 +257,52 @@ describe("native execution parity with the GigaChess facade", () => {
     }
   });
 
+  it("matches the full generator for every attempted move in tactical positions", () => {
+    const engine = createGigachessAdapter();
+    const cases = [
+      ...starts,
+      "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1",
+      "4k3/8/8/8/1b6/8/4r3/4K3 w - - 0 1",
+      "4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1",
+      "4k3/8/8/8/3Pp3/8/8/4K3 b - d3 0 1",
+    ];
+    try {
+      for (const fen of cases) {
+        engine.load(fen);
+        const expectedFen = engine.fen();
+        const expectedHash = engine.hash();
+        const words = engine.legalMoves();
+        const board = new Uint8Array(64);
+        engine.readBoard(board);
+        for (let from = 0; from < 64; from++) {
+          for (let to = 0; to < 64; to++) {
+            let target = to;
+            if ((from === 4 || from === 60) && (board[from] === 6 || board[from] === 12)) {
+              if (to === from + 2) target = from + 3;
+              if (to === from - 2) target = from - 4;
+            }
+            const expected =
+              words.find((word) => {
+                const move = unpackMove(word);
+                return (
+                  move.from === from && move.to === target && (move.promo === 0 || move.promo === 4)
+                );
+              }) ?? null;
+            const actual = engine.makeMove(from as SquareIndex, to as SquareIndex);
+            if (actual !== expected) {
+              throw new Error(`Mismatch for ${fen}: ${from} -> ${to}: ${actual} vs ${expected}`);
+            }
+            if (actual !== null) expect(engine.undo()).toBe(actual);
+          }
+        }
+        expect(engine.fen()).toBe(expectedFen);
+        expect(engine.hash()).toEqual(expectedHash);
+      }
+    } finally {
+      engine.dispose();
+    }
+  });
+
   it("normalizes en-passant FEN fields exactly like the facade", () => {
     const cases = [
       // No adjacent pawn, legal capture, pinned capture, two candidates.
@@ -326,6 +372,21 @@ describe("native execution parity with the GigaChess facade", () => {
     expect(engine.isGameOver()).toBe(false);
     expect(engine.undo()).toBeNull();
     engine.dispose();
+  });
+
+  it("preserves promotion input handling on ordinary moves and promotion ranks", () => {
+    const engine = createGigachessAdapter();
+    try {
+      // The previous full generator ignores promotion requests on normal moves.
+      expect(engine.makeMove(E2, E4, 1)).toBe(packMove(12, 28));
+      engine.load("4k3/P7/8/8/8/8/8/4K3 w - - 0 1");
+      expect(engine.makeMove(48 as SquareIndex, 56 as SquareIndex, 1.5 as PieceType)).toBeNull();
+      expect(engine.makeMove(48 as SquareIndex, 56 as SquareIndex, 0 as PieceType)).toBe(
+        packMove(48, 56, 4),
+      );
+    } finally {
+      engine.dispose();
+    }
   });
 
   it("defaults to queen promotion and accepts every explicit promotion", () => {

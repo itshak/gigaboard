@@ -9,7 +9,7 @@ import {
   pieceLabel,
 } from "../pieces/create-image-piece-set.js";
 import type { Orientation, PieceRenderer } from "../types.js";
-import { algebraicOf, PieceLayer, pieceFilter } from "./piece-layer.js";
+import { algebraicOf, PieceLayer, pieceFilter, SLOT_BASE_STYLE } from "./piece-layer.js";
 
 interface Props {
   readonly model: BoardModel;
@@ -58,10 +58,7 @@ function ImageNodes({ model, orientation, urls, animated }: Props) {
 
     const allocate = (cell: number): Slot => {
       const node = root.ownerDocument.createElement("div");
-      // This path only renders a block image filling the wrapper, so
-      // flex alignment and a container-query sizing context do no work.
-      Object.assign(node.style, {
-        pointerEvents: "none",
+      Object.assign(node.style, SLOT_BASE_STYLE, {
         position: "absolute",
         top: "0",
         left: "0",
@@ -84,8 +81,7 @@ function ImageNodes({ model, orientation, urls, animated }: Props) {
 
     const sync = (): void => {
       const board = model.getSnapshot().board;
-      const before = previous;
-      if (board === before) return;
+      if (board === previous) return;
       previous = board;
       // First reserve unchanged pieces, then match removed nodes by role.
       // Matching is by visual piece identity. Cancel stale glides before
@@ -93,8 +89,8 @@ function ImageNodes({ model, orientation, urls, animated }: Props) {
       spare.length = missing.length = 0;
       for (let i = 0; i < 64; i++) {
         const cell = board[i] ?? 0;
-        if ((before?.[i] ?? 0) === cell) continue;
         const old = slots[i];
+        if ((old?.cell ?? 0) === cell) continue;
         if (old !== undefined) {
           spare.push(old);
           slots[i] = undefined;
