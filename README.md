@@ -308,6 +308,21 @@ Migration from split packages: `@gigaboard/core` → `gigaboard/core`, `@gigaboa
 
 ---
 
+## Related chess libraries
+
+GigaBoard integrates directly with GigaChess JS/TS for synchronous chess state and moves. For an analysis or database workstation, pair it with a Rust backend and optionally CBVault for native ChessBase data. The frontend remains usable without either backend library.
+
+| Project | Use it for |
+|---|---|
+| [GigaChess JS/TS](https://github.com/itshak/gigachess) | Pure JavaScript/TypeScript chess rules, move generation and game replay in browsers or Node.js |
+| [GigaChess Rust](https://github.com/itshak/gigachess-rs) | Native chess rules, legal move generation and high-throughput game replay |
+| **GigaBoard (this library)** | Accessible, high-performance React chessboard UI |
+| [CBVault](https://github.com/itshak/cbvault) | Read ChessBase databases and opening books, search games and export PGN |
+
+Board96 v1 is a canonical 96-byte little-endian position format shared by GigaChess JS/TS and Rust, alongside the 16-bit `moves2` encoding. A web or desktop frontend and a Rust backend can exchange compatible positions using the checked binary codecs instead of repeatedly formatting and parsing FEN. This is a wire-format contract, not a guarantee about JavaScript object size, native memory layout, network latency or compatibility with older releases.
+
+All four projects are MIT-licensed and can be used independently; choose only the components your application needs.
+
 ## 🤝 Upstream & Credits
 
 Gigaboard was created as an MIT-licensed fork of **[`ultrachess-react`](https://github.com/yahorbarkouski/ultrachess-react)** by **Yahor Barkouski** (MIT). We are deeply grateful for Yahor's original pioneering work on per-byte React chessboard subscription architectures.
