@@ -27,7 +27,7 @@
 * 🛡️ **100% Permissive MIT License**: Engineered from the ground up as a pure React-native replacement for `chessground` without restrictive GPL/AGPL viral licensing.
 * 🎯 **Instant Synchronous Engine**: Backed by `gigachess` (`createGigachessAdapter`) — zero WASM lag, sub-millisecond frame-0 render without blank screen flashes.
 * ♿ **First-Class Accessibility (WAI-ARIA)**: Roving tabindex, full keyboard navigation (arrows, Enter, Space, promotion keys), and screen-reader `LiveRegion` announcements.
-* 🎨 **Modular Themes, Textures & Piece Sets**: 22 zero-runtime themes (~205B–430B/theme) with tactile textures, SVG patterns, and independent piece outline/contrast filters for low vision, plus crisp tree-shakable pieces (~660B/set).
+* 🎨 **Modular Themes, Textures & Piece Sets**: 22 zero-runtime themes (~205B–430B/theme) with tactile textures, SVG patterns, and independent piece outline/contrast filters for low vision, plus crisp tree-shakable pieces (~660 B per CDN set; embedded default ~2.9 kB gzipped).
 * 🏹 **Hardware Canvas Arrow Engine**: Imperative high-DPI 2D canvas arrows, freehand gestures, knight L-shapes, and customizable highlight overlays.
 * 📦 **SSR & React Server Components Ready**: `gigaboard/server` renders static HTML chessboards on Node/Next.js with zero hydration mismatch and zero client JS.
 
@@ -141,20 +141,20 @@ export function CustomBoard() {
 ```
 
 Available piece sets (`gigaboard/pieces/*`):
-* `neo` (default, crisp chess.com vector style)
+* `neo` (crisp chess.com vector style)
 * `cburnett` (traditional Lichess silhouette)
 * `merida` (wood-tinted tournament set)
 * `alpha` (minimalist mobile silhouettes)
 * `chesscom` (explicit alias for neo)
-* `giga-diagram` (original cross-free SVG diagrams; ivory/charcoal with matched geometry)
+* `giga-diagram` (default; original cross-free Modern Staunton Ebony SVG pieces)
 
 
-### Giga Diagram (new in 1.6.0)
+### Giga Diagram (default since 1.9.0)
 
-The original, self-contained **Giga Diagram V4** vector set uses the same six
+The original, self-contained **Giga Diagram V5 — Modern Staunton Ebony** vector set uses the same six
 shapes for White and Black (different palettes only). It includes a wider,
-**cross-free king**, five-point queen without interior diamond, and
-Neo-inspired on-board proportions.
+**cross-free king**, three-point queen, short bishop cut, and
+refined on-board proportions.
 
 ```tsx
 import { gigaDiagram } from "gigaboard/pieces/giga-diagram";
@@ -282,7 +282,7 @@ export default function Page() {
 | `gigaboard` | Primary UI | High-performance React chessboard component, hooks, WAAPI animations, and canvas arrows. |
 | `gigaboard/core` | Headless State | Zero-DOM `BoardModel`, per-byte `Uint8Array(64)` subscription store, and `gigachess` adapter. No React/DOM. |
 | `gigaboard/server` | Static SSR | Zero-JS `<StaticChessboard />` for RSC with hydration parity. |
-| `gigaboard/pieces/*` | Piece Renderers | Ultra-compact URL-based piece renderers (~660 B/set). |
+| `gigaboard/pieces/*` | Piece Renderers | Ultra-compact URL-based piece renderers (~660 B per CDN set; embedded default ~2.9 kB gzipped). |
 | `gigaboard/themes/*` | Visual Themes | Zero-runtime CSS custom-property palettes (`--gb-*`, ~205 B/theme). |
 
 ---

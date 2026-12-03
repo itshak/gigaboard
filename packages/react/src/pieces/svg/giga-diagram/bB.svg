@@ -1,23 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100" aria-label="Black Bishop">
 <title>Black Bishop — Giga Diagram</title>
 <style>
-.main{fill:#4e5053;stroke:none}
-.edge{fill:none;stroke:#090b0c;stroke-width:3.8;stroke-linejoin:round;stroke-linecap:round}
-.shade{fill:#2d2f31}
-.highlight{fill:#898b8f}
-.medium{fill:#616367}
-.detail-fill{fill:#0b0d0e}
-.detail-line{fill:none;stroke:#0b0d0e;stroke-width:2.1;stroke-linecap:round}
-.slash{fill:none;stroke:#0b0d0e;stroke-width:6;stroke-linecap:round}
+.main{fill:#323437;stroke:none}
+.edge{fill:none;stroke:#08090a;stroke-width:5.2;stroke-linejoin:round;stroke-linecap:round}
+.shade{fill:#202225}
+.highlight{fill:#73787d}
+.medium{fill:#53585d}
+.facet{fill:#414448}
+.detail-fill{fill:#08090a}
+.detail-line{fill:none;stroke:#08090a;stroke-width:2.1;stroke-linecap:round}
+.slash{fill:none;stroke:#08090a;stroke-width:5.2;stroke-linecap:round}
 </style>
-<g transform="translate(50 94) scale(1.000000 0.893617) translate(-50 -94)"><defs><clipPath id="body"><path d="M50 18 C58 23 72 38 72 52 C72 63 66 69 68 79 H32 C34 69 28 63 28 52 C28 38 42 23 50 18Z"/></clipPath></defs>
-<path d="M50 18 C58 23 72 38 72 52 C72 63 66 69 68 79 H32 C34 69 28 63 28 52 C28 38 42 23 50 18Z" class="main"/>
-<g clip-path="url(#body)"><path d="M52 20 C63 32 74 41 71 55 C69 70 67 75 68 81 H46 C55 59 60 40 52 20Z" class="shade"/><path d="M43 27 C35 36 32 46 34 52 C35 56 38 48 40 41Z" class="highlight"/></g>
-<path d="M50 18 C58 23 72 38 72 52 C72 63 66 69 68 79 H32 C34 69 28 63 28 52 C28 38 42 23 50 18Z" class="edge"/><circle cx="50" cy="10" r="8.8" class="main"/>
-<path d="M50 1.1999999999999993 A8.8 8.8 0 0 1 50 18.8 Q51.32 16.336 54.224000000000004 11.936 A8.8 8.8 0 0 0 50 1.1999999999999993Z" class="shade"/>
-<ellipse cx="47.184" cy="6.656" rx="2.9920000000000004" ry="1.6720000000000002" transform="rotate(-29 47.184 6.656)" class="highlight"/>
-<circle cx="50" cy="10" r="8.8" class="edge"/><path d="M54 26 L45 51" class="slash"/><defs><clipPath id="foot"><path d="M30 79 H70 Q75 79 75 84 V87 Q75 92 70 92 H30 Q25 92 25 87 V84 Q25 79 30 79Z"/></clipPath></defs>
-<path d="M30 79 H70 Q75 79 75 84 V87 Q75 92 70 92 H30 Q25 92 25 87 V84 Q25 79 30 79Z" class="main"/>
-<g clip-path="url(#foot)"><path d="M52.5 79 H75 V92 H62.5Z" class="shade"/><path d="M31 82 H53 L46.5 84 H31Z" class="highlight"/></g>
-<path d="M30 79 H70 Q75 79 75 84 V87 Q75 92 70 92 H30 Q25 92 25 87 V84 Q25 79 30 79Z" class="edge"/></g>
+<g transform="translate(50 94) scale(1 1.01) translate(-50 -94)"><path d="M50 26 C62 32 74 46 74 59 C74 69 68 77 62 79 H38 C31 74 26 67 26 59 C26 46 38 32 50 26Z" class="main"/><path d="M53 29 C67 38 74 49 74 59 C74 70 67 78 61 79 H43 C60 64 66 48 53 29Z" class="shade"/><path d="M49 32 C35 41 30 53 33 62 L38 56 C37 45 45 37 53 34Z" class="highlight"/><path d="M50 26 C62 32 74 46 74 59 C74 69 68 77 62 79 H38 C31 74 26 67 26 59 C26 46 38 32 50 26Z" class="edge"/><circle cx="50" cy="18" r="8" class="main"/><path d="M43.84 20.8 Q52.96 23.44 54.64 12.56 A8 8 0 1 1 43.84 20.8Z" class="shade"/><ellipse cx="48.16" cy="15.52" rx="4.64" ry="2.48" transform="rotate(-35 48.16 15.52)" class="highlight"/><circle cx="50" cy="18" r="8" class="edge"/><path d="M60 35 L51 47" class="slash"/><path d="M28 76 H72 Q80 76 80 84 V86 Q80 91 73 91 H27 Q20 91 20 86 V84 Q20 76 28 76Z" class="main"/><path d="M25 86 H71 Q75 86 75 81 V86 Q75 88 71 88 H27Z" class="shade"/><path d="M25 83 Q25 79 32 79 H69 Q73 79 74 82 H33 Q28 82 25 85Z" class="medium"/><path d="M28 76 H72 Q80 76 80 84 V86 Q80 91 73 91 H27 Q20 91 20 86 V84 Q20 76 28 76Z" class="edge"/></g>
 </svg>

@@ -1,6 +1,6 @@
 {
   "name": "gigaboard",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "description": "Ultra-fast React chessboard with owned state, byte-scoped subscriptions, refs-only drag, polished default theme and pieces, sounds, arrows, premoves, and SSR static rendering.",
   "license": "MIT",
   "author": "Yahor Barkouski (forked as gigaboard)",
@@ -164,7 +164,7 @@
     {
       "name": "gigaboard (ESM)",
       "path": "dist/index.js",
-      "limit": "28 KB",
+      "limit": "31 KB",
       "gzip": true,
       "ignore": [
         "react",
@@ -175,7 +175,7 @@
     {
       "name": "gigaboard/server",
       "path": "dist/server.js",
-      "limit": "4 KB",
+      "limit": "5 KB",
       "gzip": true,
       "ignore": [
         "react",
@@ -205,6 +205,15 @@
       "path": "dist/themes/brown.js",
       "limit": "1 KB",
       "gzip": true
+    },
+    {
+      "name": "gigaboard/pieces/giga-diagram",
+      "path": "dist/pieces/giga-diagram.js",
+      "limit": "4 KB",
+      "gzip": true,
+      "ignore": [
+        "react"
+      ]
     }
   ]
 }

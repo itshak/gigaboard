@@ -1,15 +1,17 @@
-# Giga Diagram V4 — GigaBoard chess diagrams
+# Giga Diagram V5 — Modern Staunton Ebony — GigaBoard chess diagrams
 
 ![All twelve pieces](./giga-diagram-preview.svg)
 
-**Approved V4 design**: ivory and charcoal, broad flat symbolic silhouettes,
+**Approved Modern Staunton B3 Ebony design**: light gray and ebony, broad flat symbolic silhouettes,
 heavy dark contours, restrained faceted shading, equal white/black geometry,
-cross-free king with an orb, and queen without interior diamond.
+cross-free king with an orb, and three-point queen, short bishop cut, consistent rounded footings.
 
 Art direction: compact on-screen diagrams; Chess.com Neo-like relative piece
 proportions; original vector geometry, not copied from third-party SVG paths.
 
 ## Integration
+
+This is the default renderer since 1.9.0. The previous Neo default remains available explicitly.
 
 ```tsx
 import { Chessboard, useChessGame } from "gigaboard";

@@ -1,5 +1,7 @@
+import { readFileSync } from "node:fs";
 import { isValidElement } from "react";
 import { describe, expect, it } from "vitest";
+import { defaultPieces } from "../src/pieces/default-pieces.js";
 import {
   alpha,
   BOARD_CELL_KEY,
@@ -90,8 +92,21 @@ describe("@gigaboard/pieces", () => {
       expect(stripPalette(gigaDiagramSvg(role, "w"))).toBe(stripPalette(gigaDiagramSvg(role, "b")));
     }
     const king = gigaDiagramSvg("K", "w");
-    expect(king).toContain("scale(0.910000 0.912088)");
+    expect(defaultPieces).toBe(gigaDiagram);
+    expect(king).toContain("scale(1 1.03)");
+    expect(gigaDiagramSvg("Q", "w").match(/<circle[^>]*class="main"/g)?.length).toBe(3);
+    expect(gigaDiagramSvg("B", "w")).toContain("M60 35 L51 47");
+    expect(gigaDiagramSvg("K", "b")).toContain("#323437");
     expect(king).not.toContain('stroke-width="6"');
+  });
+
+  it("raw SVG assets exactly match the runtime renderer", () => {
+    for (const side of ["w", "b"] as const) {
+      for (const role of ["K", "Q", "R", "B", "N", "P"] as const) {
+        const url = `src/pieces/svg/giga-diagram/${side}${role}.svg`;
+        expect(readFileSync(url, "utf8").trim()).toBe(gigaDiagramSvg(role, side).trim());
+      }
+    }
   });
 
   it("createImagePieceSet builds a custom set from a URL table", () => {

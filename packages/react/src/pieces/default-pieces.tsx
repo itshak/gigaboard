@@ -1,4 +1,4 @@
 import type { PieceRenderer } from "../types.js";
-import { neo } from "./sets/neo.js";
+import { gigaDiagram } from "./sets/giga-diagram.js";
 
-export const defaultPieces: PieceRenderer = neo;
+export const defaultPieces: PieceRenderer = gigaDiagram;

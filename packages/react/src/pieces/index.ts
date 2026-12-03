@@ -2,9 +2,9 @@
  * `gigaboard/pieces` — piece renderers for `<Chessboard/>`.
  *
  * Every set is a URL-backed `PieceRenderer` built by
- * {@link createImagePieceSet}. Ships **image** pieces (chess.com's public
- * PNG CDN by default) rather than inline SVG so the JS budget stays under
- * 1 KB per set — the pixels live in the browser's image cache, not in
+ * {@link createImagePieceSet}. Ships **image** pieces (embedded SVG by default, chess.com's public
+ * PNG CDN for optional sets) rather than inline SVG so the JS budget stays under
+ * 1 KB for CDN sets — the pixels live in the browser's image cache, not in
  * your bundle.
  *
  * ### Tree-shaking
@@ -12,7 +12,7 @@
  * Import a specific set from its sub-path to keep your bundle minimal:
  *
  * ```tsx
- * import { neo } from "gigaboard/pieces/neo";        // chess.com default
+ * import { neo } from "gigaboard/pieces/neo";        // chess.com Neo
  * import { chesscom } from "gigaboard/pieces/chesscom"; // alias of `neo`
  * import { alpha } from "gigaboard/pieces/alpha";
  * import { cburnett } from "gigaboard/pieces/cburnett";
@@ -69,4 +69,4 @@ export const pieceSets = Object.freeze({
 /** Union of built-in piece-set names. */
 export type PieceSetName = keyof typeof pieceSets;
 
-export const PACKAGE_VERSION = "1.3.3";
+export const PACKAGE_VERSION = "1.9.0";

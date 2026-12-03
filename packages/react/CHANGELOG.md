@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.9.0
+
+* Default to the original, offline Giga Diagram V5 (Modern Staunton Ebony) across interactive, editor and static boards.
+* Replace all twelve Giga Diagram SVGs with the approved three-point queen, cross-free king, short bishop cut and refined proportions. Neo remains opt-in.
+* Budget the embedded default artwork explicitly: 31 kB interactive, 5 kB server, 4 kB standalone artwork (minified/gzipped).
+
 ## [1.8.0](https://github.com/itshak/gigaboard/compare/v1.7.3...v1.8.0) (2026-11-29)
 
 ### Features

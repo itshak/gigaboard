@@ -46,7 +46,7 @@ export interface StaticChessboardProps {
   /** Theme — defaults to the green palette from `gigaboard/themes`. */
   readonly theme?: Theme;
 
-  /** Piece renderer — defaults to the `neo` set from `gigaboard/pieces`. */
+  /** Piece renderer — defaults to the `gigaDiagram` set from `gigaboard/pieces`. */
   readonly pieces?: PieceRenderer;
 
   /** Show algebraic coordinate labels on the edges. Default `true`. */
